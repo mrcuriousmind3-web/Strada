@@ -1,0 +1,8 @@
+art/
+media/
+tests/
+tools/
+server/
+FILMS.md
+*.blend
+*.py
