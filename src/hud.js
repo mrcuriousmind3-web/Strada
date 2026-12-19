@@ -6,6 +6,7 @@ import {timeToRepair} from './incident.js'
 import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
+import {modelIdOf} from './catalog.js'
 export {dial}
 const $=id=>document.getElementById(id)
 const text=(el,v)=>{if(el.textContent!==v)el.textContent=v}
@@ -60,6 +61,9 @@ export class HUD{
         </div>
         <div id="fps" hidden></div>
       </div>
+      <div class="boostVignette" id="boostFx" aria-hidden="true"></div>
+      <div id="nameTags" aria-hidden="true"></div>
+      <div id="skillPop" hidden aria-live="polite"></div>
       <div class="navigator"><canvas id="map" width="448" height="448" aria-label="Route ahead"></canvas></div>
       <div class="instruments">
         `+dial()+`
@@ -67,7 +71,11 @@ export class HUD{
         <span id="speed">0</span>
         <svg id="speedFace" viewBox="-78 -36 156 72" fill="none" stroke="currentColor" stroke-width="5.66" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"></svg>
         <span id="units">km/h</span>
+        <div class="nitroBar" aria-label="Turbo boost"><span class="nitroLabel">NITRO</span><div class="nitroTrack"><i id="nitroFill"></i></div><span id="nitroPct">100</span></div>
         <div class="assists"><span id="abs">ABS</span><span id="driveMode">Tour</span><span id="tcs">TCS</span></div>
+      </div>
+      <div class="quickPartyBar" id="quickPartyBar" hidden>
+        <button data-do="party" aria-label="Open party menu">`+icon('duo',16)+` <span id="partyBadge">Party</span></button>
       </div>
       <strong id="duoCount" hidden aria-live="polite"></strong>
       <button class="signal" id="signal" aria-live="polite" data-do="recover" hidden disabled></button>
@@ -92,6 +100,10 @@ export class HUD{
     this.imperial=p.imperial
     this.compact=p.layout===1
     this.root.classList.toggle('compact',this.compact)
+    this.root.classList.toggle('highContrast',!!p.highContrast)
+    this.root.dataset.cb=p.colorblind||0
+    this.root.dataset.scale=p.textScale||0
+    this.reduceMotion=!!p.reduceMotion
     this.root.querySelector('.instruments').hidden=p.camera===4
     this.dialVisible=p.camera!==4
     this.nextMap=0
@@ -106,6 +118,41 @@ export class HUD{
     text($('now'),value)
     $('now').classList.add('in')
     this.showTime=performance.now()+seconds*1000
+  }
+  updateSkill(snap){
+    const el=$('skillPop')
+    if(!el)return
+    if(!snap){el.hidden=true;return}
+    el.hidden=false
+    if(snap.flash){
+      el.className=snap.flash.broken?'broken':'banked'
+      el.innerHTML=snap.flash.broken?'<b>CHAIN BROKEN</b>':'<b>+'+snap.flash.total.toLocaleString()+'</b><small>SKILL BANKED · ×'+snap.flash.mult+'</small>'
+      return
+    }
+    el.className='active'
+    el.innerHTML='<div class="skHead"><b>'+snap.score.toLocaleString()+'</b><span>×'+snap.mult+'</span></div><small>'+snap.tags.join(' · ')+'</small><i style="transform:scaleX('+snap.ratio.toFixed(2)+')"></i>'
+  }
+  updatePartyBadge(textVal){
+    const bar=$('quickPartyBar'),b=$('partyBadge')
+    if(!bar||!b)return
+    bar.hidden=!textVal
+    if(textVal)text(b,textVal)
+  }
+  updateNameTags(cars,camera,width,height){
+    const box=$('nameTags')
+    if(!box)return
+    if(!cars?.length){if(box.childElementCount)box.replaceChildren();return}
+    let html=''
+    for(const t of cars){
+      if(!t.active||!t.partyPeer)continue
+      const pos=t._screen
+      if(!pos||pos.z>1||pos.z<-1)continue
+      const x=(pos.x*.5+.5)*width,y=(-pos.y*.5+.5)*height
+      if(x<0||x>width||y<0||y>height)continue
+      const safeName=String(t.name||'Driver').replace(/[&<>"']/g,'')
+      html+='<div class="nameTag" style="transform:translate('+Math.round(x)+'px,'+Math.round(y)+'px);--tag:'+(t.color||'#00d9ff')+'"><span>'+safeName+'</span></div>'
+    }
+    box.innerHTML=html
   }
   expire(now){
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
@@ -131,7 +178,7 @@ export class HUD{
       // The Corsa and Falco show the route on their passenger-side
       // display. Keep the HUD map on the classic car and on narrow views
       // where the in-dash display is outside the camera's field of view.
-      const onDash=!this.dialVisible&&s.carId!==2&&this.wideCabin.matches
+      const onDash=!this.dialVisible&&modelIdOf(s.carId)!==2&&this.wideCabin.matches
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
@@ -179,6 +226,14 @@ export class HUD{
       text($('driveMode'),s.autopilot?'Cruise':s.assist)
       $('tcs').classList.toggle('active',s.tcs>.14)
       $('abs').classList.toggle('active',s.abs>.14)
+      const cap=s.turboCap||100
+      const pct=clamp((s.turbo??cap)/cap,0,1)
+      const fill=$('nitroFill'),np=$('nitroPct'),fx=$('boostFx')
+      if(fill)fill.style.transform='scaleX('+pct.toFixed(3)+')'
+      if(np)text(np,Math.round(pct*100)+'%')
+      if(fill)fill.classList.toggle('active',!!s.boosting)
+      if(fx)fx.style.opacity=this.reduceMotion?'0':((s.boostLevel||0)*.62).toFixed(3)
+      this.root.classList.toggle('boosting',!!s.boosting)
     }
     const fade=Math.max(s.ride?.frontFade??0,s.ride?.rearFade??0)
     this.hot=fade>(this.hot?.054:.124)

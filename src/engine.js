@@ -60,9 +60,10 @@ export class MotorSynth{
     if(this.envelope<.0001)this.val.set(data)
     if(data[40]&&data[40]!==this.target[40]&&this.control&&this.envelope>.17)this.weather.reverse(data[40])
     const id=data[29]|0
-    if(id!==this.id&&this.cars[id]){
-      this.id=id
-      this.power.select(id)
+    const model=id%3
+    if(model!==this.id&&this.cars[model]){
+      this.id=model
+      this.power.select(model)
     }
     this.target.set(data)
   }
