@@ -220,6 +220,41 @@ export class AudioDirector{
     glass.connect(this.world)
     this.room=new Reflections(ac,this.world,this.fx)
     this.cues=new AcousticCues(ac,glass,this.menu)
+    this.initTurboAudio(ac)
+  }
+  initTurboAudio(ac){
+    // Synthesized twin-turbo spool whine + blow-off valve burst
+    const osc=ac.createOscillator()
+    osc.type='sawtooth'
+    osc.frequency.value=420
+    const bp=ac.createBiquadFilter()
+    bp.type='bandpass'
+    bp.frequency.value=1900
+    bp.Q.value=4.2
+    const g=ac.createGain()
+    g.gain.value=0
+    osc.connect(bp);bp.connect(g);g.connect(this.fx)
+    osc.start()
+    this.turboOsc=osc;this.turboFilter=bp;this.turboGain=g
+    // Pre-bake filtered noise buffer for BOV 'psshh'
+    const len=Math.floor(ac.sampleRate*0.42)
+    const buf=ac.createBuffer(1,len,ac.sampleRate)
+    const ch=buf.getChannelData(0)
+    for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2)
+    this.bovBuffer=buf
+  }
+  playBlowOff(){
+    if(!this.ac||!this.bovBuffer||this.prefs.muted||!this.prefs.sfx)return
+    const t=this.ac.currentTime
+    const src=this.ac.createBufferSource()
+    src.buffer=this.bovBuffer
+    const hp=this.ac.createBiquadFilter()
+    hp.type='bandpass';hp.frequency.value=2600;hp.Q.value=1.4
+    const g=this.ac.createGain()
+    g.gain.setValueAtTime(0.28*this.prefs.sfx,t)
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.36)
+    src.connect(hp);hp.connect(g);g.connect(this.fx)
+    src.start(t)
   }
   async installMotor(){
     const ac=this.ac
@@ -355,6 +390,7 @@ export class AudioDirector{
     // A gamepad can move the car before the browser accepts a trusted
     // keyboard/touch gesture. Do not accumulate a backlog of old impacts.
     if(this.ac.state!=='running'&&!this.ac.startRendering&&!globalThis.navigator?.userActivation?.isActive)return
+    if(action==='turboRelease')this.playBlowOff()
     if(action==='recover')this.clearDuck()
     if(action==='impact'&&data?.critical){
       const t=this.ac.currentTime,g=this.duck.gain
@@ -391,6 +427,14 @@ export class AudioDirector{
     const packet=state.sample(s,camera)
     if(!this.motorActive||this.ac.state!=='running')return
     this.perspective(camera)
+    if(this.turboGain&&this.turboOsc&&this.turboFilter){
+      const t=this.ac.currentTime
+      const lvl=s.boostLevel||0
+      const spool=lvl>0.02?lvl*(0.06+0.05*Math.min(1,s.kmh/260)):0
+      move(this.turboGain.gain,spool,t,0.06)
+      move(this.turboOsc.frequency,560+lvl*1180+s.kmh*3.2,t,0.08)
+      move(this.turboFilter.frequency,1600+lvl*2800,t,0.08)
+    }
     this.cues.tailSpeed(this.cutaway?impactRate(s):1)
     this.motor?.port.postMessage(packet)
     this.simple?.set(packet)
