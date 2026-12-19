@@ -2,6 +2,8 @@ import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
 import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
+import {extendedSetup,modelIdOf} from './catalog.js'
+import {resetTurbo,stepTurbo,turboThrustMultiplier,turboTopBonusMs} from './turbo.js'
 
 const {abs,atan,atan2,cos,exp,max,min,sign,sin,sqrt,tanh}=Math
 export const damp=(a,b,g,t)=>mix(a,b,1-exp(-g*t))
@@ -10,17 +12,7 @@ const GRAVITY=9.81
 // front and drive give the front axle's share of static weight and torque.
 // aero adds vertical load in g per (m/s)², delivery is throttle lag in s.
 // spring scales the body resonance, preserving the damping ratio.
-export const setup=[
-  {wb:2.54,radius:.352,front:.421,height:.465,inertia:1.55,drive:.34,
-    nose:2.24,tail:2.274,redline:7850,gears:[72,113,159,204,248,283,318],
-    corner:11.2,aero:.000143,delivery:.104,spring:1,brakes:.604,lock:.487,boost:.994},
-  {wb:2.77,radius:.364,front:.438,height:.412,inertia:1.624,drive:0,
-    nose:2.305,tail:2.36,redline:8850,gears:[89,132,180,228,273,313,349],
-    corner:12.4,aero:.000196,delivery:.068,spring:1.115,brakes:.615,lock:.441,boost:.969},
-  {wb:2.49,radius:.334,front:.484,height:.528,inertia:1.47,drive:0,
-    nose:2.215,tail:2.208,redline:7440,gears:[82,133,191,243,292],
-    corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941}
-]
+export const setup=extendedSetup
 
 export function setRatio(s,snap){
   const cfg=setup[s.carId]
@@ -49,7 +41,7 @@ export function setRatio(s,snap){
   }
   if(next!==s.gear&&(snap||next===-1||s.gear===-1||s.shift<=0)){
     if(!snap&&speed>12&&next>0){
-      const length=next>s.gear?[.151,.092,.243][s.carId]:.126
+      const length=next>s.gear?(cfg.shiftTime??[.151,.092,.243][modelIdOf(s.carId)]):.126
       s.shiftFrom=s.gear
       s.shift=s.shiftLength=length
       s.downshift=next<s.gear
@@ -93,9 +85,11 @@ function powertrain(s,cfg,dt){
   const torque=(.735+.465*sin(clamp((load+.13)*2.522,0,Math.PI)))*cfg.boost
   const hp=s.car.power
   const power=hp*745.7*.893/s.car.weight
+  const topBonus=turboTopBonusMs(s)
+  const topKmh=s.car.speed+topBonus*3.6
   const coupledSpeed=cfg.gears[max(0,s.gear-1)]/3.6
   const demand=back?-s.driveLoad*5.31*smooth(11.9,10.43,speed):
-    s.driveLoad*power*torque/coupledSpeed*(1-.83*shiftCut)*smooth(s.car.speed+2,s.car.speed-5,s.kmh)
+    s.driveLoad*power*torque*turboThrustMultiplier(s)/coupledSpeed*(1-.83*shiftCut)*smooth(topKmh+2,topKmh-5,s.kmh)
   const drag=power/(s.car.speed/3.6)**3*speed*speed*.89+s.ride.wingDragN/s.car.weight
   const rolling=.129+.005*speed+s.ride.drag
   // A loaded steel rail or rubbed sidewall consumes power while contact
@@ -157,6 +151,7 @@ export function resetChassis(s){
     engineDamage:0,tyreDamage:[0,0,0,0]
   })
   resetRide(s)
+  resetTurbo(s)
 }
 
 // Coordinates use forward and right. Positive yaw and wheel lock turn right.
@@ -169,8 +164,18 @@ export function stepChassis(s,input,dt){
   const hand=s.wrecked?0:clamp(+input.hand||0,0,1)
   const turn=s.wrecked?0:clamp(+input.turn||0,-1,1)
   const gas=s.wrecked?0:clamp(+input.throttle||0,0,1)
-  const stop=s.wrecked ? .83:clamp(+input.brake||0,0,1)
-  s.throttle=damp(s.throttle,gas,gas>s.throttle?19:31,dt)
+  let stop=s.wrecked ? .83:clamp(+input.brake||0,0,1)
+  // Accessibility: optional auto-brake assist for upcoming tight curves
+  if(s.autoBrake&&!s.wrecked&&!auto&&s.vel>14){
+    const maxK=max(abs(curve(s.d+16)),abs(curve(s.d+38)),abs(curve(s.d+62)))
+    if(maxK>.0018){
+      const safe=sqrt(8.2/maxK)
+      if(s.vel>safe+2)stop=max(stop,clamp((s.vel-safe-2)/12,0,.78))
+    }
+  }
+  stepTurbo(s,!!input.boost&&!auto,dt)
+  const boostedGas=s.boosting?max(gas,.92):gas
+  s.throttle=damp(s.throttle,boostedGas,boostedGas>s.throttle?19:31,dt)
   s.hand=damp(s.hand,hand,hand>s.hand?13:8,dt)
   s.brake=damp(s.brake,stop,26,dt)
   s.angle=damp(s.angle,turn,auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8,dt)
@@ -208,7 +213,8 @@ export function stepChassis(s,input,dt){
   const inputMax=min(speed*.887*cfg.lock/cfg.wb,grip*(pilot?1.06:1.2)/max(3,speed))
   const preview=curve(s.d+u*(auto ? .138:.103))
   // Timed sectors deliberately leave most of each turn to the driver.
-  const feed=auto?1:s.racing?(tour ? .281:.143):(tour ? .889:.436)
+  const assistBoost=s.steerAssist&&!auto?.92:0
+  const feed=auto?1:s.racing?max(assistBoost,tour ? .281:.143):max(assistBoost,tour ? .889:.436)
   const rFeed=preview*u*feed/max(.82,1-s.l*preview)
   const straighten=clamp(speed*.53,.06,pilot?3.92:2.89)
   const headingError=clamp(course,-.47,.47)
@@ -306,7 +312,7 @@ export function stepChassis(s,input,dt){
   // wheel. A real lateral impact still moves the body out of this state.
   if(nextU===0&&abs(v)<.07&&abs(r)<.065)nextR=nextV=0
   nextV*=exp(-(arrest*7.3+(s.wrecked ? .14:0))*dt)
-  s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed/3.6))
+  s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed/3.6+turboTopBonusMs(s)))
   s.sideVel=clamp(nextV,-39,39)
   s.rot=nextR
   const forward=s.vel*c-s.sideVel*sn,right=s.vel*sn+s.sideVel*c
