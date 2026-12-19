@@ -3,6 +3,7 @@ import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
 import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
+import {modelIdOf} from './catalog.js'
 
 const {abs,exp,max,min}=Math
 // Nominal speed at which a *deep* film starts to lift an unloaded tread.
@@ -25,7 +26,7 @@ function wheel(x,z){
 // State belongs to the car, not the route. Resetting or changing the car
 // clears tyre and damper memory without losing the surface sampling hook.
 export function resetRide(s){
-  const {x,f,r}=patches[s.carId]
+  const {x,f,r}=patches[modelIdOf(s.carId)]
   s.ride={
     wheels:[wheel(-x,f),wheel(x,f),wheel(-x,r),wheel(x,r)], // FL FR RL RR
     burstMask:0,front:0,rear:0,frontSplit:0,rearSplit:0,track:x*2,water:0,drag:0,
@@ -143,7 +144,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     if(w.film>.34){
       const nominal=i<2?cfg.front:1-cfg.front
       const extra=7*(1-clamp(2*load/nominal,.43,1.73))+4*(1-w.pressure)
-      w.skim=smooth(.34,.96,w.film)*smooth(skimStart[s.carId],64,speed+extra)
+      w.skim=smooth(.34,.96,w.film)*smooth(skimStart[modelIdOf(s.carId)],64,speed+extra)
     }else w.skim=0
     w.grip=1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim
     w.drag=filmDrag*w.film+.076*speed*w.shoulder+.176*w.skim
