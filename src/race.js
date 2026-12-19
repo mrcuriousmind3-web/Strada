@@ -49,7 +49,7 @@ class Opponent {
     this.railPaint=paint(this.tint).toArray()
     this.side=i%2?1:-1
     this.l=this.targetLane=this.lane=this.side*1.67
-    this.d=this.before=(2-(i>>1))*17.5
+    this.d=this.before=(s.courseStart??0)+(2-(i>>1))*17.5
     this.time=this.delay=this.travel=this.commit=0
     this.repairs=0
     // At most one pending independent collision per entrant. Cars outside
@@ -311,9 +311,9 @@ export function stepRace(s,dt){
   visible(s)
 }
 
-function crossing(body,from,start,dt){
+function crossing(body,from,start,dt,endD=LENGTH){
   const speed=max(.01,leadingSpeed(body)/(1-body.l*curve(from)))
-  return start+clamp((LENGTH-from)/speed,0,dt)
+  return start+clamp((endD-from)/speed,0,dt)
 }
 
 function byPlace(a,b){
@@ -325,8 +325,8 @@ function byPlace(a,b){
   return b.d-a.d||a.grid-b.grid
 }
 function standings(s){
-  const r=s.race,order=r.order
-  for(const row of order)row.d=row.finishTime==null?clamp((row.car||s).d,0,LENGTH):LENGTH
+  const r=s.race,order=r.order,endD=s.courseEnd??LENGTH
+  for(const row of order)row.d=row.finishTime==null?clamp((row.car||s).d,0,endD):endD
   order.sort(byPlace)
   for(let i=0;i<order.length;i++)order[i].place=i+1
   const i=r.player.place-1
@@ -339,12 +339,12 @@ function standings(s){
 // Commit the standings only after resolving the player and barrier
 // impulses, so a last-metre contact is reflected in the result.
 export function scoreRace(s,before,dt){
-  const r=s.race,order=r.order
+  const r=s.race,order=r.order,endD=s.courseEnd??LENGTH
   for(const row of order){
     const t=row.car||s
     if(row.finishTime!=null)continue
-    if(t.d>=LENGTH&&!t.wrecked){
-      row.finishTime=crossing(t,row.player?before:t.before,r.elapsed,dt)
+    if(t.d>=endD&&!t.wrecked){
+      row.finishTime=crossing(t,row.player?before:t.before,r.elapsed,dt,endD)
       if(!row.player){
         t.finished=true
         t.finishTime=row.finishTime
