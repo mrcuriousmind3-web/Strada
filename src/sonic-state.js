@@ -1,5 +1,6 @@
 import {binary} from './asset.js'
 import {setup} from './chassis.js'
+import {modelIdOf} from './catalog.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {Roadside} from './sonic-sites.js'
 import {altitude,bank,blend,bridges,clamp,forests,mix,noise,smooth,terrainHeight,towns,tunnelShade} from './route.js'

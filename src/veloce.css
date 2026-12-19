@@ -267,7 +267,12 @@ html.highContrast button:focus-visible {
   letter-spacing: 0.04em;
   flex-shrink: 0;
 }
-.ratingBars { display: grid; gap: 5px; margin: 6px 0 8px; }
+.garageVeloce { gap: 8px; }
+.garageVeloce > * { flex-shrink: 0; }
+.garageVeloce .dataRows { width: 100%; margin: 4px 0 6px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }
+.garageVeloce .dataRows > div { padding: 5px 0; font-size: clamp(12px, 0.95vw, 18px); }
+.garageVeloce .swatches { margin: 4px 0 8px; flex-wrap: wrap; }
+.ratingBars { display: grid; gap: 4px; margin: 2px 0 6px; flex-shrink: 0; }
 .statBar {
   display: grid;
   grid-template-columns: 74px 1fr 30px;
@@ -279,10 +284,36 @@ html.highContrast button:focus-visible {
 .statBar div { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .statBar i { display: block; height: 100%; background: linear-gradient(90deg, var(--v-cyan), var(--v-mint)); }
 .statBar b { text-align: right; font-variant-numeric: tabular-nums; }
-.carList { display: grid; gap: 2px; max-height: 220px; overflow-y: auto; padding-right: 4px; }
+.carList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+  min-height: 196px;
+  max-height: 268px;
+  overflow-y: auto;
+  padding: 2px 6px 2px 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.32) transparent;
+}
+.carList .row {
+  min-height: 40px;
+  padding: 6px 12px;
+  flex-shrink: 0;
+  font-size: clamp(13px, 1.05vw, 18px);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid transparent;
+}
+.carList .row.selected {
+  background: rgba(0, 217, 255, 0.16);
+  border-left-color: var(--v-cyan);
+}
+.carList .row:before, .carList .row:after { display: none; }
 
 /* Festival Maps Grid */
 .mapGrid { display: grid; gap: 10px; margin-top: 12px; padding-right: 6px; overflow-y: auto; max-height: 68vh; }
+.mapGrid > * { flex-shrink: 0; }
 .mapCard {
   padding: 12px 14px;
   border-radius: 12px;
@@ -328,6 +359,7 @@ html.highContrast button:focus-visible {
 
 /* Party Multiplayer Lobby */
 .partyBody { display: grid; gap: 10px; margin-top: 10px; max-height: 70vh; overflow-y: auto; padding-right: 4px; }
+.partyBody > * { flex-shrink: 0; }
 .partyProfile { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
 .partyDot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .partyProfile input {

@@ -109,7 +109,7 @@ export class Strada {
     if(this.prefs.car)await this.select(this.prefs.car)
     else this.applyDesign()
     this.applyPrefs()
-    this.state.reset()
+    this.state.reset(this.activeMap?.start??0)
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
@@ -457,6 +457,9 @@ export class Strada {
     requestAnimationFrame(this.frame)
     if(document.hidden||this.lost||this.saving)return
     const s=this.state,g=this.game
+    if(g.canvas.clientWidth>2&&g.canvas.clientHeight>2&&(Math.abs(g.canvas.clientWidth-g.width)>1||Math.abs(g.canvas.clientHeight-g.height)>1)){
+      this.plan=null;this.quality();g.resize();this.dirty=true
+    }
     const seconds=this.last?(now-this.last)*.001:0
     this.last=now
     const input=this.input.read()
