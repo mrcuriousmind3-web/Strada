@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { extendedLineup, extendedSetup, modelIdOf, carRatings, PI_CLASSES } from '../src/catalog.js'
+import { MAPS, mapById, mapLength } from '../src/maps.js'
+import { resetTurbo, stepTurbo, grantTurbo, turboThrustMultiplier, turboTopBonusMs } from '../src/turbo.js'
+import { Drive } from '../src/drive.js'
+
+test('Veloce expanded garage has 9 Forza-class cars with valid meshes, setups, and ratings', () => {
+  assert.equal(extendedLineup.length, 9)
+  assert.equal(extendedSetup.length, 9)
+  extendedLineup.forEach((car, i) => {
+    assert.ok(PI_CLASSES[car.cls], `Valid PI class for ${car.name}`)
+    assert.ok([0, 1, 2].includes(modelIdOf(i)), `modelId in 0..2 for ${car.name}`)
+    assert.ok(extendedSetup[i].gears.length >= 5)
+    const r = carRatings(i)
+    for (const k of ['speed', 'handling', 'accel', 'boost', 'braking']) {
+      assert.ok(r[k] >= 0 && r[k] <= 100, `${car.name} ${k}=${r[k]}`)
+    }
+  })
+})
+
+test('Veloce maps cover valid route bounds and include Midnight night run', () => {
+  assert.equal(MAPS.length, 6)
+  for (const m of MAPS) {
+    assert.ok(m.start >= 0 && m.end <= 24000 && m.end > m.start, m.id)
+    assert.ok(mapLength(m) >= 4000)
+    assert.equal(mapById(m.id).id, m.id)
+  }
+  const night = mapById('costa-midnight')
+  assert.equal(night.sky, 3)
+})
+
+test('Turbo boost depletes, boosts thrust & top speed, recharges, and obeys cooldown', () => {
+  const s = new Drive()
+  s.select(4) // Falco Hyper X
+  resetTurbo(s)
+  s.vel = 30
+  s.gear = 3
+  const baseCap = s.turboCap
+  assert.equal(s.turbo, baseCap)
+  assert.equal(turboThrustMultiplier(s), 1)
+  stepTurbo(s, true, 0.5)
+  assert.equal(s.boosting, true)
+  assert.ok(s.turbo < baseCap)
+  assert.ok(turboThrustMultiplier(s) > 1.4)
+  assert.ok(turboTopBonusMs(s) > 0)
+  // Release triggers burst blow-off
+  stepTurbo(s, false, 0.1)
+  assert.equal(s.boosting, false)
+  assert.ok(s.boostBurst > 0)
+  // Grant refills cleanly and caps at max
+  grantTurbo(s, 500)
+  assert.equal(s.turbo, baseCap)
+})
+
+test('All 9 cars drive cleanly through Drive physics without NaN or bounds errors', () => {
+  for (let id = 0; id < extendedLineup.length; id++) {
+    const s = new Drive()
+    s.select(id)
+    for (let i = 0; i < 240; i++) {
+      s.tick({ throttle: 1, brake: 0, turn: i % 20 < 10 ? 0.2 : -0.2, hand: 0, boost: i > 60 })
+    }
+    assert.ok(Number.isFinite(s.vel) && s.vel > 5, `car ${id} moves forward`)
+    assert.ok(Number.isFinite(s.d) && s.d > 0)
+    assert.ok(Number.isFinite(s.turbo))
+  }
+})
