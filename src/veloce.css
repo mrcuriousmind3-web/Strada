@@ -1,0 +1,406 @@
+/* VELOCE — Forza Horizon-inspired UI, Nitro Boost HUD, Party Lobby & Accessibility */
+
+:root {
+  --v-cyan: #00d9ff;
+  --v-coral: #ff4d6d;
+  --v-mint: #34e6a3;
+  --v-amber: #ff9f1c;
+  --v-glass: rgba(11, 15, 24, 0.84);
+  --v-border: rgba(255, 255, 255, 0.14);
+}
+
+/* Colorblind-safe accent swaps */
+html[data-cb="1"] { --v-cyan: #3b82f6; --v-coral: #f472b6; --v-mint: #facc15; --gold: #facc15; }
+html[data-cb="2"] { --v-cyan: #2dd4bf; --v-coral: #fb923c; --v-mint: #a3e635; --gold: #fb923c; }
+
+/* Accessibility text scaling */
+html[data-text-scale="1"] { font-size: 112%; }
+html[data-text-scale="2"] { font-size: 125%; }
+
+/* High contrast mode */
+html.highContrast #overlay .panel,
+html.highContrast .nitroBar,
+html.highContrast #skillPop,
+html.highContrast .quickPartyBar button {
+  background: #000 !important;
+  border: 2px solid #fff !important;
+  color: #fff !important;
+}
+html.highContrast button:focus-visible {
+  outline: 3px solid #ffe600 !important;
+  outline-offset: 2px;
+}
+
+/* Turbo Boost screen-edge speed vignette */
+.boostVignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 217, 255, 0.28) 88%, rgba(255, 77, 109, 0.24) 100%);
+  transition: opacity 0.12s ease;
+}
+
+/* Nitro / Turbo Boost meter inside instruments cluster */
+.nitroBar {
+  position: absolute;
+  right: 0;
+  bottom: -14px;
+  width: 196px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.72);
+  border: 1px solid var(--v-border);
+  backdrop-filter: blur(8px);
+  transform: skewX(-12deg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.nitroBar > * { transform: skewX(12deg); }
+.nitroLabel { color: var(--v-cyan); }
+.nitroTrack {
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+#nitroFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--v-cyan), var(--v-coral));
+  transition: transform 0.06s linear;
+}
+#nitroFill.active {
+  box-shadow: 0 0 14px var(--v-cyan);
+  filter: brightness(1.35);
+}
+#nitroPct {
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  min-width: 32px;
+  text-align: right;
+}
+#hud.boosting #speed { color: var(--v-cyan); text-shadow: 0 0 18px rgba(0, 217, 255, 0.6); }
+
+/* Forza-style floating Skill Chain banner */
+#skillPop {
+  position: fixed;
+  top: calc(clamp(16px, 4vh, 42px) + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%) skewX(-10deg);
+  z-index: 3;
+  min-width: 180px;
+  padding: 8px 18px 10px;
+  text-align: center;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(14, 19, 30, 0.88), rgba(20, 28, 44, 0.78));
+  border: 1px solid rgba(0, 217, 255, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+}
+#skillPop > * { transform: skewX(10deg); display: block; }
+#skillPop .skHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+#skillPop b { font-size: 26px; font-weight: 800; color: #fff; line-height: 1.05; }
+#skillPop .skHead span { font-size: 18px; font-weight: 800; color: var(--v-cyan); }
+#skillPop small { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #cbd5e1; margin-top: 2px; }
+#skillPop i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--v-cyan);
+  transform-origin: left;
+}
+#skillPop.banked { border-color: var(--v-mint); }
+#skillPop.banked b { color: var(--v-mint); }
+#skillPop.broken { border-color: var(--v-coral); }
+#skillPop.broken b { color: var(--v-coral); font-size: 18px; letter-spacing: 0.12em; }
+
+/* Floating 3D Party Driver Nametags */
+#nameTags { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.nameTag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin-left: -48px;
+  margin-top: -32px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.82);
+  border: 1.5px solid var(--tag, var(--v-cyan));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* Quick Party status chip on HUD */
+.quickPartyBar {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top, 0px));
+  right: calc(180px + env(safe-area-inset-right, 0px));
+  z-index: 3;
+}
+.quickPartyBar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.78);
+  border: 1px solid rgba(0, 217, 255, 0.48);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--v-cyan);
+  backdrop-filter: blur(8px);
+}
+
+/* Touch NOS / Boost Button */
+.touchDrive .boostBtn {
+  background: radial-gradient(circle at 30% 30%, rgba(0, 217, 255, 0.42), rgba(10, 18, 30, 0.82)) !important;
+  border: 2px solid var(--v-cyan) !important;
+  color: #fff !important;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 18px rgba(0, 217, 255, 0.35);
+}
+.touchDrive .boostBtn.pressed {
+  background: linear-gradient(135deg, var(--v-cyan), var(--v-coral)) !important;
+  box-shadow: 0 0 28px var(--v-cyan) !important;
+  transform: scale(0.95);
+}
+
+/* Driver Level / CR / Map badge in Pause menu */
+.driverBadge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--v-border);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.lvPill {
+  background: linear-gradient(90deg, var(--v-cyan), #3b82f6);
+  color: #061018;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 900;
+}
+.crAmt { color: var(--v-mint); }
+.mapTag { margin-left: auto; color: #cbd5e1; text-transform: uppercase; font-size: 11px; }
+
+/* Forza-style wide overlays for Party & Maps */
+#overlay:is(.party, .maps) {
+  --gutter: max(var(--edge), calc(14px + env(safe-area-inset-left, 0px)));
+  --space: clamp(14px, 3vh, 44px);
+  --extent: min(calc(100vw - var(--gutter) * 2), clamp(440px, 40vw, 760px));
+  --text: clamp(14px, min(1.85vh, 1.2vw), 20px);
+  --row: clamp(42px, 5.5vh, 64px);
+}
+#overlay:is(.party, .maps):before {
+  left: 0;
+  width: calc(var(--extent) + var(--gutter) + 18vw);
+  background: linear-gradient(90deg, rgba(8, 11, 18, 0.96) 0%, rgba(10, 14, 24, 0.92) 78%, transparent 100%);
+}
+#overlay:is(.party, .maps) .panel {
+  padding: calc(var(--space) + env(safe-area-inset-top, 0px)) 0 calc(var(--space) + env(safe-area-inset-bottom, 0px)) var(--gutter);
+  width: calc(var(--extent) + var(--gutter));
+}
+#overlay:is(.party, .maps) .panel h1 {
+  font-size: clamp(28px, min(4.6vh, 3.4vw), 60px);
+  transform: skewX(-7deg);
+  font-weight: 700;
+}
+
+/* PI Class Badges & Garage Rating Bars */
+.garageHead { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.piBadge {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid var(--pi, var(--v-cyan));
+  font-weight: 900;
+  font-size: 16px;
+  background: rgba(8, 12, 18, 0.9);
+  color: #fff;
+  transform: skewX(-10deg);
+}
+.piBadge em {
+  font-style: normal;
+  background: var(--pi, var(--v-cyan));
+  color: #061018;
+  padding: 5px 8px;
+}
+.piBadge em + * { padding: 5px 10px; }
+.piBadge { padding-right: 10px; gap: 8px; align-items: center; }
+.piMini {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #061018;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.ratingBars { display: grid; gap: 5px; margin: 6px 0 8px; }
+.statBar {
+  display: grid;
+  grid-template-columns: 74px 1fr 30px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.statBar span { color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; }
+.statBar div { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.statBar i { display: block; height: 100%; background: linear-gradient(90deg, var(--v-cyan), var(--v-mint)); }
+.statBar b { text-align: right; font-variant-numeric: tabular-nums; }
+.carList { display: grid; gap: 2px; max-height: 220px; overflow-y: auto; padding-right: 4px; }
+
+/* Festival Maps Grid */
+.mapGrid { display: grid; gap: 10px; margin-top: 12px; padding-right: 6px; overflow-y: auto; max-height: 68vh; }
+.mapCard {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 4px solid var(--accent, var(--v-cyan));
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.mapCard.active { background: rgba(0, 217, 255, 0.1); border-color: var(--accent, var(--v-cyan)); }
+.mapHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mapBadge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--accent, var(--v-cyan));
+  color: #061018;
+  margin-bottom: 4px;
+}
+.mapHead h3 { margin: 0; font-size: 19px; font-weight: 700; }
+.mapHead small { display: block; color: #94a3b8; font-size: 12px; }
+.mapSub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent, var(--v-cyan)); font-weight: 700; }
+.mapCard p { margin: 6px 0 10px; font-size: 13px; color: #cbd5e1; line-height: 1.38; }
+.mapFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.mapMeta { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.mapBtns { display: flex; gap: 8px; }
+.mapBtns button {
+  padding: 6px 14px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.mapBtns button.primary {
+  background: var(--accent, var(--v-cyan));
+  color: #061018;
+}
+
+/* Party Multiplayer Lobby */
+.partyBody { display: grid; gap: 10px; margin-top: 10px; max-height: 70vh; overflow-y: auto; padding-right: 4px; }
+.partyProfile { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
+.partyDot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.partyProfile input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  outline: none;
+}
+.partyColorBtn, .copyPill, .joinBtn {
+  padding: 5px 11px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+.copyPill { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; border: 1px solid var(--v-cyan); color: var(--v-cyan); }
+.partyRoster { display: grid; gap: 6px; }
+.partyMember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.pmInfo { flex: 1; min-width: 0; }
+.pmInfo b { display: block; font-size: 14px; }
+.pmInfo em { font-style: normal; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--v-amber); color: #061018; margin-left: 4px; }
+.pmInfo small { display: flex; align-items: center; gap: 5px; color: #94a3b8; font-size: 12px; margin-top: 2px; }
+.pmState { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; padding: 3px 7px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
+.pmState.ready { background: rgba(52, 230, 163, 0.22); color: var(--v-mint); }
+.kickBtn { width: 26px; height: 26px; border-radius: 6px; background: rgba(255, 77, 109, 0.2); color: var(--v-coral); font-size: 16px; }
+.emoteBar { display: flex; flex-wrap: wrap; gap: 6px; }
+.emoteBar button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  font-size: 12px;
+  font-weight: 600;
+}
+.joinInline { display: flex; gap: 8px; margin-top: 4px; }
+.joinInline input {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.joinBtn { background: var(--v-cyan); color: #061018; padding: 0 20px; font-size: 14px; }
+.partySummary { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.05); font-size: 13px; color: #cbd5e1; }
+.partySummary b { color: #fff; margin-right: 4px; }
+
+/* Responsive tuning for phones / small viewports */
+@media (max-width: 720px) {
+  .nitroBar { width: 136px; bottom: -10px; font-size: 10px; }
+  .quickPartyBar { right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #skillPop b { font-size: 20px; }
+  #overlay:is(.party, .maps) { --extent: calc(100vw - var(--gutter) * 2); }
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .boostVignette, #nitroFill, .mapCard { transition: none !important; }
+}
