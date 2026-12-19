@@ -23,6 +23,8 @@ import {Landscape} from './landscape.js'
 import {corridor} from './road.js'
 import {RoadBands} from './road-bands.js'
 import {vehicleData,Motor,lineup} from './motor.js'
+import {modelIdOf} from './catalog.js'
+import {HorizonGuides} from './horizon-fx.js'
 import {ContactTrails} from './contact-trails.js'
 import {Leaves} from './leaves.js'
 import {Rainfall} from './weather.js'
@@ -185,6 +187,10 @@ export class Renderer {
     this.u.sight.value=this.view.sight
     this.landscape.configure(this.view)
     this.riva=new Riva(habitat,this.u,coast)
+    this.guides=new HorizonGuides(this.scene)
+    this.racingLine=true
+    this.colorblind=0
+    this.reducedMotion=false
     this.scene.add(this.riva.root,this.nature.root,ivy.root,sprigs.root,cascade.root,understory.root)
     this.shadowCamera=new T.OrthographicCamera(-55,55,33,-33,1,238)
     this.sunCache=new SunCache()
@@ -217,27 +223,21 @@ export class Renderer {
     return this.models.get(id)
   }
   async changeCar(id,tint=lineup[id].tint){
-    if(!this.data[id])await this.model(id)
-    prepareCoachView(this.data[id])
+    const mId=modelIdOf(id)
+    if(!this.data[mId])await this.model(mId)
+    prepareCoachView(this.data[mId])
     this.crashes?.reset()
     this.cockpit?.repair?.()
     if(this.car){
-      this.crashes?.prepareBodies?.([this.data[id]])
+      this.crashes?.prepareBodies?.([this.data[mId]])
       this.car.removeFromParent()
       this.reflector.removeFromParent()
     }
-    // Keep at most one pair per model. Disposing the last owner of the
-    // full paint program used to make the driver relink the whole glass
-    // and wheel shader during the first frame of every garage change.
-    // CrashFX still owns and detaches the per-run deformed shell.
-    let pair=this.garage.get(id)
+    let pair=this.garage.get(mId)
     if(!pair){
-      const car=new Motor(this.data[id],this.u,common,tint,this.data[0])
+      const car=new Motor(this.data[mId],this.u,common,tint,this.data[0])
       car.traverse(o=>o.layers.set(2))
       car.renderOrder=-40
-      // Match the exact shell projection, but run no paint, light or
-      // cabin shader behind the outer skin. The bias accommodates independent
-      // depth rounding in the colour program. Dented cars bypass this pass.
       const z=new T.Mesh(car.shell.geometry,new T.ShaderMaterial({
         side:T.DoubleSide,colorWrite:false,uniforms:car.params,
         polygonOffset:true,polygonOffsetFactor:.23,polygonOffsetUnits:8,
@@ -248,16 +248,16 @@ export class Renderer {
       z.name='Shell depth'
       car.shell.add(z)
       car.cover=z
-      // The puddle pass only needs a lighter silhouette.
-      const reflector=new Motor(this.trafficData[id],this.u,common,tint)
+      const reflector=new Motor(this.trafficData[mId],this.u,common,tint)
       reflector.traverse(o=>o.layers.set(8))
       reflector.renderOrder=-38
       pair={car,reflector}
-      this.garage.set(id,pair)
+      this.garage.set(mId,pair)
     }
     this.car=pair.car
     this.reflector=pair.reflector
     this.car.setPaint(tint)
+    this.car.setKit?.(id,2)
     this.reflector.setPaint(tint)
     this.scene.add(this.car,this.reflector)
     this.trails.reset()
@@ -354,8 +354,9 @@ export class Renderer {
     const a=heading(d)+(s.yaw||0)
     this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
     this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
-    const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
+    const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.rig.style==='night'?1:0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
+    this.car.updateFlames?.(s.boostLevel||0,s.boostBurst||0,s.time||0)
     setCoat(this.car.params,s)
     this.car.updateAero?.(s)
     this.car.updateMatrixWorld()
@@ -375,7 +376,7 @@ export class Renderer {
   // local car. Both can select the same model: their paint, wheel frames,
   // glass and damage must still be independent. Reuse prepared geometry.
   partner(t){
-    const id=t.id
+    const id=modelIdOf(t.carId??t.id)
     if(!this.data[id]){
       if(!t.requested){
         t.requested=true
@@ -383,13 +384,14 @@ export class Renderer {
       }
       return null
     }
-    if(!this.partners.has(id)){
+    const key=t.partyPeer?(t.name+'#'+id):id
+    if(!this.partners.has(key)){
       const own={...this.u,playerPos:{value:new V()},playerDir:{value:new V(0,0,-1)},odometer:{value:t.d}}
       const car=new Motor(this.data[id],own,common,t.tint,this.data[0])
       car.params.surfaceTag.value=.78
-      this.partners.set(id,car)
+      this.partners.set(key,car)
     }
-    return this.partners.get(id)
+    return this.partners.get(key)
   }
   updateTraffic(s,orbit,shutter=false){
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
@@ -428,9 +430,16 @@ export class Renderer {
         car.params.odometer.value=t.d
         setCoat(car.params,s)
         car.updateAero?.({time:t.time,vel:t.speed,brake:t.brake,ride:t.visualRide})
+        car.updateFlames?.(t.boostLevel||0,t.boostBurst||0,s.time||0)
       }
       car.poseTraffic(t,this.u.lampsOn.value,shutter)
       car.updateMatrixWorld()
+      if(t.partyPeer&&this.camera){
+        if(!t._screen)t._screen=new V()
+        t._screen.copy(car.position)
+        t._screen.y+=1.95
+        t._screen.project(this.camera)
+      }
       if(count<lights.length){
         this.localCars[count]=car
         lights[count].set(car.position.x,car.position.y,car.position.z,car.params.brake.value)
@@ -472,7 +481,8 @@ export class Renderer {
       cam.position.x-=Math.sin(rot)*z
       cam.position.z+=Math.cos(rot)*z
       cam.position.y+=y-g*z+(s.shake||0)
-      cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6
+      const boostFov=this.reducedMotion?0:(s.boostLevel||0)*7.5
+      cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6+boostFov
       cam.rotation.set(Math.atan(g)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*.48,'YXZ')
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -592,6 +602,7 @@ export class Renderer {
     this.lens.set(this.camera,this.car,orbit,this.cockpit)
     this.updateTraffic(s,orbit,shutter)
     this.rival.update(s,orbit,this.look.rear)
+    this.guides?.update(s,this.racingLine!==false&&!orbit&&!still,this.colorblind||0)
     this.precipitation.update(s,this.camera,this.mainTarget.height)
     this.leaves.update(s,this.camera.position)
     this.trails.update(s,this.car,this.trafficPool)
