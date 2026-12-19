@@ -73,8 +73,8 @@ export function compass(canvas,chart){
     for(const t of s.nearby){
       if(!t.active||Math.abs(t.d-d)>564)continue
       const [x,y]=projection(t.d,t.l)
-      c.beginPath();c.arc(x,y,t.remote?4.3:s.competing?3.01:2.33,0,TAU)
-      c.fillStyle=t.wrecked?'#ff643e':t.remote?'#71f1ee':s.competing?'#83ede0':t.sign<0?'#eadfc5':'#fafafa'
+      c.beginPath();c.arc(x,y,t.remote?4.6:s.competing?3.01:2.33,0,TAU)
+      c.fillStyle=t.wrecked?'#ff643e':t.remote?(t.color||'#71f1ee'):s.competing?'#83ede0':t.sign<0?'#eadfc5':'#fafafa'
       c.strokeStyle='#12191bec';c.lineWidth=1.37;c.stroke();c.fill()
     }
     if(s.racing&&s.rival&&!s.rival.ended){

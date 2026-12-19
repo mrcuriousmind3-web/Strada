@@ -5,7 +5,9 @@ export const touchLabels={
   steering:['Slider','Buttons'],
   reach:['Short','Standard','Long'],
   controlSize:['Small','Medium','Large'],
-  contrast:['Subtle','Standard','Strong']
+  contrast:['Subtle','Standard','Strong'],
+  colorblind:['Off','Deuteranopia','Tritanopia'],
+  textScale:['Standard','Large','XL']
 }
 export const groups=[
   ['Video',[
@@ -19,31 +21,38 @@ export const groups=[
   ['Driving',[
     ['assist','Handling','Tour helps you hold a line. Sport gives the rear wheels more freedom to slide.'],
     ['gearbox','Transmission','Shift manually with paddles or let the gearbox choose.'],
+    ['racingLine','Racing line','Show a dynamic speed & braking ribbon along the road ahead (L).'],
+    ['autoBrake','Auto-brake assist','Gently brakes before tight hairpins to keep new drivers on track.'],
+    ['steerAssist','Steering assist','Adds gentle corner turn-in guidance while driving.'],
     ['traffic','Road traffic','Add passing cars and oncoming traffic in free drive.'],
     ['rival','Time trial rival','Follow your best run or the reference car.'],
     ['cinematic','Crash camera','Briefly slow down the view after a major collision.'],
-    ['vibration','Controller vibration','Feel steering load and impacts on supported controllers.']
+    ['vibration','Controller vibration','Feel steering load, boost, and impacts on supported controllers.']
   ]],
   ['View',[
     ['camera','Camera','Choose where to sit. Cycle cameras while driving with C.'],
     ['hands','Driver gloves','Show the driver’s hands in the cockpit.'],
-    ['sky','Lighting','Journey changes the sun as you drive the route.'],
+    ['sky','Lighting','Journey shifts from alpine afternoon to golden sunset. Night turns on headlamps.'],
     ['weather','Weather','Rain changes visibility, track temperature and tyre grip.'],
     ['layout','Instruments','Minimal removes the route map and tachometer.'],
     ['imperial','Speed & distance','Use miles and mph or kilometres and km/h.']
   ]],
   ['Audio',[
     ['muted','Sound','Mute or restore the entire mix.'],
-    ['sfx','Engine & road','Adjust the engine, traffic, weather and impact sounds.'],
+    ['sfx','Engine & road','Adjust the engine, turbo, traffic, weather and impact sounds.'],
     ['music','Music','Set the volume of the in-car soundtrack.'],
     ['track','Track','Press N while driving to switch tracks.']
   ]],
-  ['Touch',[
-    ['steering','Steering','Slide to steer precisely, or hold the left and right buttons.'],
+  ['Access',[
+    ['highContrast','High contrast','Boost UI surface contrast and outlines for easier readability.'],
+    ['colorblind','Colorblind palette','Shift racing line, boost, and HUD accent colors for better separation.'],
+    ['textScale','Text size','Scale menu and HUD text for phones, tablets, or large displays.'],
+    ['reduceMotion','Reduce motion','Disable turbo FOV surge, screen flashes, and crash slow-motion.'],
+    ['steering','Touch steering','Slide to steer precisely, or hold the left and right buttons.'],
     ['reach','Steering travel','Short needs less thumb movement to reach full lock.'],
     ['leftPedals','Pedal side','Swap steering and pedals for left-handed driving.'],
-    ['controlSize','Control size','Choose touch targets that fit your hands.'],
-    ['contrast','Visibility','Set the contrast of the controls over the road.']
+    ['controlSize','Touch size','Choose touch targets that fit your hands.'],
+    ['contrast','Touch visibility','Set the contrast of the controls over the road.']
   ]]
 ]
 export function lockReason(app,key){

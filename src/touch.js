@@ -17,7 +17,7 @@ export function touchLayout(){
       '<button data-hold="right" aria-label="Steer right">'+icon('arrow',30)+'</button>'+
     '</div>'+
     '<div class="touchShift" id="paddles" hidden><button data-do="downshift" aria-label="Shift down">−</button><button data-do="upshift" aria-label="Shift up">+</button></div>'+
-    '<div class="touchDrive"><button data-hold="hand" aria-label="Handbrake">'+icon('brake',24)+'</button>'+pedal(false)+pedal(true)+'</div>'+
+    '<div class="touchDrive"><button class="boostBtn" data-hold="boost" aria-label="Turbo boost"><span>NOS</span></button><button data-hold="hand" aria-label="Handbrake">'+icon('brake',24)+'</button>'+pedal(false)+pedal(true)+'</div>'+
     '</div>'
 }
 export function setTouch(root,p){
