@@ -10,12 +10,10 @@ import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
 import {attachCabin,glazing} from './glazing.js'
+import {extendedLineup,modelIdOf} from './catalog.js'
+import {attachAeroKit} from './aero-kits.js'
 
-export const lineup = [
-  {name:'Corsa 6S', year:'2025', type:'Twin-turbo flat six', power:518, weight:1510, speed:305, grip:1.08, edge:.994, tint:0},
-  {name:'Falco R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
-  {name:'Strale 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
-]
+export const lineup = extendedLineup
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
@@ -427,6 +425,10 @@ export class Motor extends T.Group{
     const [livery,clearcoat,rims]=designFor(order)
     this.params.coachFinish.value.set(livery,clearcoat,rims,this.data.id)
   }
+  setKit(carId,layer=2){
+    if(this.data.lite)return
+    if(this.kitId!==carId)attachAeroKit(this,carId,layer)
+  }
   poseTraffic(t,lamps,shutter=false){
     // Pooled cars may have come straight from a race or a different
     // starting slot. Reset the design in place without touching player
@@ -436,6 +438,7 @@ export class Motor extends T.Group{
       this.setPaint(t.tint)
       this.partnerTint=t.tint
     }
+    if(t.remote&&!this.data.lite&&t.carId!=null)this.setKit(t.carId,5)
     if(this.data.lite||t.remote)this.params.coachFinish.value.set(design[0],design[1],design[2],this.data.id)
     selectRims(this)
     // Competitors have real axle speeds and suspension, unlike the
