@@ -1,0 +1,70 @@
+name: Build Blender Car Models
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'art/veloce_cars.py'
+      - '.github/workflows/build-blender-cars.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-cars:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+
+      - name: Generate 5 new .blend and STR1 .car models
+        run: |
+          blender -b --factory-startup --python-exit-code 1 --python art/veloce_cars.py
+
+      - name: Verify generated .blend and .car outputs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          expected_blends = [
+              'art/cars/apex-gt3.blend',
+              'art/cars/solstice-hyper.blend',
+              'art/cars/delta-stratos.blend',
+              'art/cars/barchetta-spyder.blend',
+              'art/cars/kuro-drift.blend',
+              'art/VeloceFleet.blend',
+          ]
+          for p in expected_blends:
+              fp = Path(p)
+              assert fp.exists() and fp.stat().st_size > 10000, f'Missing or tiny blend: {p}'
+              print(f'OK {p} ({fp.stat().st_size:,} bytes)')
+          for cid in (3, 4, 5, 6, 7):
+              for suffix in ('', '-lite'):
+                  fp = Path(f'public/models/cars/{cid}{suffix}.car')
+                  assert fp.exists() and fp.stat().st_size > 2000, f'Missing or tiny car: {fp}'
+                  data = fp.read_bytes()
+                  magic = data[:4]
+                  assert magic == b'STR1', f'Bad magic in {fp}: {magic}'
+                  hub, wr, wf, rear, front, tail = struct.unpack('<6f', data[4:28])
+                  assert rear > 0 and front < 0 and wr > 0.2 and wf > 0.2, f'Bad metrics in {fp}'
+                  print(f'OK {fp} ({len(data):,} bytes) hub={hub:.3f} wr={wr:.3f} wf={wf:.3f} rear={rear:.3f} front={front:.3f}')
+          PY
+
+      - name: Commit generated .blend and .car files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add art/cars/*.blend art/VeloceFleet.blend public/models/cars/*.car
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Build 5 unique Blender car models (.blend + STR1 .car)"
+          git push origin HEAD:main
