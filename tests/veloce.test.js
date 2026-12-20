@@ -5,6 +5,7 @@ import { MAPS, mapById, mapLength } from '../src/maps.js'
 import { resetTurbo, stepTurbo, grantTurbo, turboThrustMultiplier, turboTopBonusMs } from '../src/turbo.js'
 import { Drive } from '../src/drive.js'
 import { getPartyComparison } from '../src/split.js'
+import { PartyNet } from '../src/party-net.js'
 
 test('Veloce garage has 8 distinct Forza-class cars with unique mesh & Blender paths', () => {
   assert.equal(extendedLineup.length, 8)
@@ -93,4 +94,44 @@ test('Party side-by-side comparison pairs P1 Host left and P2 Guest right with g
   assert.equal(cmp.p2.name, 'Maya')
   assert.equal(cmp.leader, 1)
   assert.equal(cmp.gapM, 8)
+})
+
+test('PartyNet syncs two local drivers over BroadcastChannel and recovers from ping keepalive', async () => {
+  const host = new PartyNet({})
+  const guest = new PartyNet({})
+  try {
+    host.role = 'host'
+    host.code = 'TST42A'
+    host.settings = { mapId: MAPS[0].id, mode: 'race', weather: 0, sky: 0, isPublic: true }
+    host.members.set(host.selfId, { id: host.selfId, name: 'Host P1', carId: 3, isHost: true, ready: true, lastSeen: Date.now() })
+    host.attachBroadcast()
+
+    guest.role = 'guest'
+    guest.code = 'TST42A'
+    guest.selfProfile = { id: guest.selfId, name: 'Guest P2', carId: 4 }
+    guest.selfReady = true
+    guest.attachBroadcast()
+
+    guest.sendBC({ t: 'hello', from: guest.selfId, profile: guest.selfProfile, ready: true })
+    await new Promise(r => setTimeout(r, 120))
+    assert.equal(host.members.size, 2, 'host sees guest after hello')
+    assert.equal(guest.members.size, 2, 'guest sees roster after hello')
+
+    // Verify 20s idle does NOT prune guest (timeout is now 90s)
+    host.members.get(guest.selfId).lastSeen = Date.now() - 20000
+    host.pruneAndBroadcast()
+    assert.equal(host.members.size, 2, '20s idle keeps guest in party')
+
+    // Verify >90s prune recovers automatically on next guest ping
+    host.members.get(guest.selfId).lastSeen = Date.now() - 95000
+    host.pruneAndBroadcast()
+    assert.equal(host.members.size, 1, '95s idle prunes guest')
+    guest.sendToHost({ t: 'ping', profile: guest.selfProfile, ready: true })
+    await new Promise(r => setTimeout(r, 120))
+    assert.equal(host.members.size, 2, 'ping restores guest automatically')
+    assert.equal(host.members.get(guest.selfId).ready, true, 'ping preserves guest ready state')
+  } finally {
+    guest.close()
+    host.close()
+  }
 })
