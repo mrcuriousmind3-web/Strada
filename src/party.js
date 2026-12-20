@@ -248,7 +248,7 @@ export class Party {
     a.prefs.sky = this.settings.sky
     a.selectMap(map.id, false)
 
-    // Assign even side-by-side grid slots: Host (P1) strictly LEFT (-1.65), first Guest (P2) strictly RIGHT (+1.65)
+    // Assign even side-by-side grid slots: Host (P1) strictly LEFT (-1.45), first Guest (P2) strictly RIGHT (+1.45)
     const members = Array.from(this.net.members.values())
     const ordered = [
       ...members.filter(m => m.isHost),
@@ -256,15 +256,15 @@ export class Party {
     ].map(m => m.id)
     const slot = Math.max(0, ordered.indexOf(this.net.selfId))
     const startD = map.start + Math.floor(slot / 2) * 8.0
-    const startL = slot % 2 === 0 ? -1.65 : 1.65
-    a.splitView = true
+    const startL = slot % 2 === 0 ? -1.45 : 1.45
 
     a.state.partyActive = true
-    a.restart(startD, this.settings.mode === 'race' ? 'drive' : 'drive')
+    a.restart(startD, 'drive')
     a.state.courseStart = map.start
     a.state.courseEnd = map.end
     a.state.l = startL
     a.state.trafficEnabled = this.settings.mode !== 'race' && a.prefs.traffic
+    this.syncTimer = 0.2 // Broadcast starting grid slot immediately so cars sit side-by-side on frame 1
     a.applyPrefs()
     this.syncMembersToCars()
     a.audio.cue('confirm')
@@ -577,7 +577,7 @@ export class Party {
         <button class="row" data-action="party-visibility" role="switch" aria-checked="${this.settings.isPublic}">
           ${icon('duo')}<span>Public Lobby</span><span class="switch" aria-hidden="true"></span>
         </button>
-        <button class="row entry" data-action="party-start">${icon('resume')}<span>${this.inSession ? 'Restart Party Run' : 'Start Together (' + members.length + ')'}</span></button>
+        <button class="row entry" data-action="party-start">${icon('resume')}<span>${this.inSession ? 'Restart Side-by-Side (' + members.length + ')' : 'Start Side-by-Side (' + members.length + ')'}</span></button>
       ` : `
         <div class="partySummary">
           <span><b>Map</b> ${esc(map.name)}</span>
@@ -603,6 +603,7 @@ export class Party {
         </div>
         ${profileBar}
         <div class="partyRoster">${roster}</div>
+        <p class="driveNote">Grid: P1 Host starts Left · P2 starts Right side by side on full screen.</p>
         ${controls}
         ${inGame}
         ${emotes}
