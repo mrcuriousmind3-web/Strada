@@ -650,7 +650,7 @@ def build_details(spec, col, mats, lod):
             add_box(f'44 · Headlamp beam {s}', (hx, nose + 0.005, 0.50), (0.28, 0.03, 0.095), WHITE, col, mats)
         elif st == 'hyper':
             # Ultra-slim blade LED headlamps tucked cleanly inside sculpted aero fenders
-            add_box(f'44 · Blade headlamp {s}', (s * hw_n * 0.56, nose - 0.34, 0.51), (0.11, 0.36, 0.036), WHITE, col, mats, rot=(0.30, 0, s * -0.14))
+            add_box(f'44 · Blade headlamp {s}', (s * hw_n * 0.60, nose - 0.28, 0.39), (0.10, 0.30, 0.032), WHITE, col, mats, rot=(0.28, 0, s * -0.14))
         else:
             add_box(f'44 · Headlamp housing {s}', (hx, nose - 0.14, hz + 0.01), (0.32, 0.22, 0.09), DARK, col, mats, rot=(0.24, 0, s * -0.18))
             add_box(f'44 · Headlamp projector {s}', (hx, nose - 0.08, hz + 0.01), (0.26, 0.12, 0.055), WHITE, col, mats, rot=(0.24, 0, s * -0.18))
