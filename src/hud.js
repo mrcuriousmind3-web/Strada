@@ -110,7 +110,10 @@ export class HUD{
     this.isTouch=matchMedia('(pointer:coarse)')
     this.wideCabin=matchMedia('(min-aspect-ratio:4/3)')
     this.mapFrame=hud.querySelector('.navigator')
-    hud.querySelectorAll('button[data-do]').forEach(b=>b.onclick=()=>{onAction(b.dataset.do);b.blur()})
+    hud.addEventListener('click',e=>{
+      const b=e.target?.closest?.('button[data-do]')
+      if(b&&!b.disabled){onAction(b.dataset.do);b.blur()}
+    })
   }
   updatePrefs(p){
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
