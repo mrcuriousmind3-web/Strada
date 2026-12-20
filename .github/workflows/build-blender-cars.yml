@@ -1,4 +1,4 @@
-name: Build Blender Car Models
+name: Build Blender Car & Nitro FX Models
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'art/veloce_cars.py'
+      - 'art/veloce_nitro.py'
       - '.github/workflows/build-blender-cars.yml'
 
 permissions:
@@ -24,12 +25,13 @@ jobs:
           sudo apt-get install -y blender python3-numpy
           blender --version
 
-      - name: Generate 5 new .blend and STR1 .car models
+      - name: Generate 5 .blend/.car models and NitroFX .blend/.nfx
         id: build
         run: |
           set -o pipefail
-          mkdir -p art/cars
+          mkdir -p art/cars public/models/fx
           blender -b --factory-startup --python-exit-code 1 --python art/veloce_cars.py 2>&1 | tee art/cars/BUILD_ERROR.log
+          blender -b --factory-startup --python-exit-code 1 --python art/veloce_nitro.py 2>&1 | tee -a art/cars/BUILD_ERROR.log
 
       - name: Publish error log on failure
         if: failure() && steps.build.outcome == 'failure'
@@ -43,7 +45,7 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Verify generated .blend and .car outputs
+      - name: Verify generated .blend, .car, and .nfx outputs
         run: |
           rm -f art/cars/BUILD_ERROR.log
           python3 - <<'PY'
@@ -56,6 +58,7 @@ jobs:
               'art/cars/barchetta-spyder.blend',
               'art/cars/kuro-drift.blend',
               'art/VeloceFleet.blend',
+              'art/NitroFX.blend',
           ]
           for p in expected_blends:
               fp = Path(p)
@@ -71,17 +74,23 @@ jobs:
                   hub, wr, wf, rear, front, tail = struct.unpack('<6f', data[4:28])
                   assert rear > 0 and front < 0 and wr > 0.2 and wf > 0.2, f'Bad metrics in {fp}'
                   print(f'OK {fp} ({len(data):,} bytes) hub={hub:.3f} wr={wr:.3f} wf={wf:.3f} rear={rear:.3f} front={front:.3f}')
+          nfx = Path('public/models/fx/nitro.nfx')
+          assert nfx.exists() and nfx.stat().st_size > 4000, 'Missing or tiny nitro.nfx'
+          ndata = nfx.read_bytes()
+          magic, nv, ni = struct.unpack('<4sII', ndata[:12])
+          assert magic == b'NFX1' and nv > 100 and ni > 300, f'Bad NFX1 header: {magic} {nv} {ni}'
+          print(f'OK {nfx} ({len(ndata):,} bytes) verts={nv} tris={ni//3}')
           PY
 
-      - name: Commit generated .blend and .car files
+      - name: Commit generated .blend, .car, and .nfx files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm -f --ignore-unmatch art/cars/BUILD_ERROR.log
-          git add art/cars/*.blend art/VeloceFleet.blend public/models/cars/*.car
+          git add art/cars/*.blend art/VeloceFleet.blend art/NitroFX.blend public/models/cars/*.car public/models/fx/nitro.nfx
           if git diff --cached --quiet; then
             echo "No changes to commit."
             exit 0
           fi
-          git commit -m "Build 5 unique Blender car models (.blend + STR1 .car)"
+          git commit -m "Build Blender Nitro FX (.blend + .nfx) and polished car models"
           git push origin HEAD:main
