@@ -5,7 +5,8 @@ import {machining} from './machining.js'
 // six Blender wheel masters. The three front tyres use a radial scale.
 const profile=[
   [.262,.145,5],[.273,.147,7],[.221,.128,5],
-  [.235,.126,5],[.243,.139,6],[.188,.111,12],
+  [.263,.143,10],[.273,.155,12],[.247,.128,6],
+  [.260,.138,5],[.248,.133,5],
 ]
 
 // Integrate a periodic spoke pattern over the 7.28 ms optics exposure.

@@ -5,12 +5,16 @@ import { MAPS, mapById, mapLength } from '../src/maps.js'
 import { resetTurbo, stepTurbo, grantTurbo, turboThrustMultiplier, turboTopBonusMs } from '../src/turbo.js'
 import { Drive } from '../src/drive.js'
 
-test('Veloce expanded garage has 9 Forza-class cars with valid meshes, setups, and ratings', () => {
-  assert.equal(extendedLineup.length, 9)
-  assert.equal(extendedSetup.length, 9)
+test('Veloce garage has 8 distinct Forza-class cars with unique mesh & Blender paths', () => {
+  assert.equal(extendedLineup.length, 8)
+  assert.equal(extendedSetup.length, 8)
+  const meshes = new Set()
   extendedLineup.forEach((car, i) => {
     assert.ok(PI_CLASSES[car.cls], `Valid PI class for ${car.name}`)
     assert.ok([0, 1, 2].includes(modelIdOf(i)), `modelId in 0..2 for ${car.name}`)
+    assert.ok(car.blendPath && car.blendPath.endsWith('.blend'), `blendPath for ${car.name}`)
+    assert.ok(!meshes.has(car.meshPath), `unique meshPath for ${car.name}`)
+    meshes.add(car.meshPath)
     assert.ok(extendedSetup[i].gears.length >= 5)
     const r = carRatings(i)
     for (const k of ['speed', 'handling', 'accel', 'boost', 'braking']) {
@@ -53,7 +57,7 @@ test('Turbo boost depletes, boosts thrust & top speed, recharges, and obeys cool
   assert.equal(s.turbo, baseCap)
 })
 
-test('All 9 cars drive cleanly through Drive physics without NaN or bounds errors', () => {
+test('All 8 cars drive cleanly through Drive physics without NaN or bounds errors', () => {
   for (let id = 0; id < extendedLineup.length; id++) {
     const s = new Drive()
     s.select(id)

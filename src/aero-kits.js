@@ -99,7 +99,7 @@ function buildRoofScoop(y = 1.31, z = -0.02, accent = 0xffc353) {
   return g
 }
 
-function buildExhaustFlames(modelId) {
+function buildExhaustFlames(modelId, customOffsets) {
   const g = new T.Group()
   g.name = 'NitroFlames'
   const outerGeo = new T.ConeGeometry(0.11, 1.35, 14, 1, true)
@@ -127,11 +127,13 @@ function buildExhaustFlames(modelId) {
     side: T.DoubleSide
   })
 
-  const offsets = modelId === 1
-    ? [[-0.24, 0.34, 2.34], [0.24, 0.34, 2.34]]
-    : modelId === 2
-      ? [[-0.48, 0.30, 2.18], [0.48, 0.30, 2.18]]
-      : [[-0.36, 0.31, 2.24], [0.36, 0.31, 2.24]]
+  const offsets = customOffsets?.length
+    ? customOffsets
+    : modelId === 1
+      ? [[-0.24, 0.34, 2.34], [0.24, 0.34, 2.34]]
+      : modelId === 2
+        ? [[-0.48, 0.30, 2.18], [0.48, 0.30, 2.18]]
+        : [[-0.36, 0.31, 2.24], [0.36, 0.31, 2.24]]
 
   const jets = offsets.map(([x, y, z]) => {
     const j = new T.Group()
@@ -182,7 +184,7 @@ export function attachAeroKit(motor, carId, layer = 2) {
   const meta = carMeta(carId)
   const kitGroup = new T.Group()
   kitGroup.name = 'VeloceKit'
-  const kit = meta.aeroKit || 'none'
+  const kit = meta.customMesh ? 'none' : (meta.aeroKit || 'none')
   const mId = meta.modelId ?? 0
 
   if (kit === 'gt') {
@@ -211,7 +213,7 @@ export function attachAeroKit(motor, carId, layer = 2) {
   kitGroup.traverse(o => { if (o.isMesh) o.layers.set(layer) })
   motor.shell.add(kitGroup)
 
-  const flames = buildExhaustFlames(mId)
+  const flames = buildExhaustFlames(mId, meta.exhaustOffsets)
   flames.group.traverse(o => { if (o.isMesh || o.isLight) o.layers.set(layer) })
   motor.shell.add(flames.group)
   motor.updateFlames = flames.update

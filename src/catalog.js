@@ -1,7 +1,7 @@
-// Extended Veloce car catalog. Indices 0, 1, 2 preserve original Strada specs
-// and physics exactly so every simulation invariant stays faithful.
-// Indices 3..8 introduce tuned Forza-class builds backed by the 3 high-detail
-// car meshes (modelId 0|1|2) plus distinct procedural 3D aero kits & nitro specs.
+// Extended Veloce 8-car catalog. Indices 0, 1, 2 use original Verona models
+// (art/Verona.blend -> public/models/{0,1,2}.car). Indices 3..7 are 5 brand-new
+// custom 3D cars built in Blender (art/veloce_cars.py -> art/cars/*.blend +
+// art/VeloceFleet.blend -> public/models/cars/{3..7}{,-lite}.car).
 
 export const PI_CLASSES = {
   X:  { label: 'X',  color: '#34e6a3', bg: 'rgba(52,230,163,.16)' },
@@ -14,7 +14,10 @@ export const PI_CLASSES = {
 export const extendedLineup = [
   {
     name: 'Corsa 6S', brand: 'Verona', year: '2025', type: 'Twin-turbo flat six',
-    drivetrain: 'AWD', modelId: 0, pi: 862, cls: 'S1', aeroKit: 'none',
+    drivetrain: 'AWD', modelId: 0, customMesh: false,
+    meshPath: './models/0', blendPath: 'art/Verona.blend',
+    pi: 862, cls: 'S1', aeroKit: 'none',
+    exhaustOffsets: [[-0.36, 0.31, 2.24], [0.36, 0.31, 2.24]],
     power: 518, weight: 1510, speed: 305, grip: 1.08, edge: 0.994, tint: 0,
     turboPower: 1.38, turboCap: 100, turboDrain: 24, turboRecharge: 1.0, turboTopBonus: 40,
     defaultDesign: [0, 0, 0], pitchScale: 1.0,
@@ -22,7 +25,10 @@ export const extendedLineup = [
   },
   {
     name: 'Falco R', brand: 'Verona', year: '2026', type: 'Naturally aspirated V10',
-    drivetrain: 'RWD', modelId: 1, pi: 942, cls: 'S2', aeroKit: 'none',
+    drivetrain: 'RWD', modelId: 1, customMesh: false,
+    meshPath: './models/1', blendPath: 'art/Verona.blend',
+    pi: 942, cls: 'S2', aeroKit: 'none',
+    exhaustOffsets: [[-0.24, 0.34, 2.34], [0.24, 0.34, 2.34]],
     power: 702, weight: 1430, speed: 335, grip: 1.16, edge: 1.04, tint: 1,
     turboPower: 1.44, turboCap: 100, turboDrain: 25, turboRecharge: 1.05, turboTopBonus: 45,
     defaultDesign: [0, 0, 0], pitchScale: 1.12,
@@ -30,59 +36,69 @@ export const extendedLineup = [
   },
   {
     name: 'Strale 82', brand: 'Verona', year: '1982', type: 'Turbocharged V6',
-    drivetrain: 'RWD', modelId: 2, pi: 785, cls: 'A', aeroKit: 'none',
+    drivetrain: 'RWD', modelId: 2, customMesh: false,
+    meshPath: './models/2', blendPath: 'art/Verona.blend',
+    pi: 785, cls: 'A', aeroKit: 'none',
+    exhaustOffsets: [[-0.48, 0.30, 2.18], [0.48, 0.30, 2.18]],
     power: 362, weight: 1150, speed: 278, grip: 0.98, edge: 0.955, tint: 3,
     turboPower: 1.48, turboCap: 100, turboDrain: 22, turboRecharge: 1.25, turboTopBonus: 42,
     defaultDesign: [0, 0, 0], pitchScale: 0.88,
     tagline: 'Featherweight retro legend that loves long smoky slides.'
   },
   {
-    name: 'Corsa GT3 RS', brand: 'Verona', year: '2026', type: 'Track flat six · Twin-turbo',
-    drivetrain: 'RWD', modelId: 0, pi: 968, cls: 'S2', aeroKit: 'gt',
-    power: 690, weight: 1365, speed: 338, grip: 1.24, edge: 0.994, tint: 4,
+    name: 'Apex GT3 RS', brand: 'Veloce', year: '2026', type: 'Widebody flat six · Twin-turbo',
+    drivetrain: 'RWD', modelId: 0, customMesh: true,
+    meshPath: './models/cars/3', blendPath: 'art/cars/apex-gt3.blend',
+    pi: 968, cls: 'S2', aeroKit: 'none',
+    exhaustOffsets: [[-0.11, 0.26, 2.34], [0.11, 0.26, 2.34]],
+    power: 690, weight: 1365, speed: 338, grip: 1.24, edge: 1.03, tint: 4,
     turboPower: 1.48, turboCap: 110, turboDrain: 24, turboRecharge: 1.18, turboTopBonus: 48,
-    defaultDesign: [2, 1, 3], pitchScale: 1.06,
-    tagline: 'Swan-neck GT wing, splitter, and razor-sharp track suspension.'
+    defaultDesign: [0, 0, 0], pitchScale: 1.06,
+    tagline: 'Custom widebody GT3 coupe with louvered fenders, swan-neck wing, and center titanium exhausts.'
   },
   {
-    name: 'Falco Hyper X', brand: 'Verona', year: '2027', type: 'Hybrid Twin-turbo V10',
-    drivetrain: 'AWD', modelId: 1, pi: 998, cls: 'X', aeroKit: 'hyper',
-    power: 980, weight: 1380, speed: 382, grip: 1.32, edge: 1.04, tint: 6,
+    name: 'Solstice Hyper X', brand: 'Veloce', year: '2027', type: 'LMP Hybrid Twin-turbo V10',
+    drivetrain: 'AWD', modelId: 1, customMesh: true,
+    meshPath: './models/cars/4', blendPath: 'art/cars/solstice-hyper.blend',
+    pi: 998, cls: 'X', aeroKit: 'none',
+    exhaustOffsets: [[-0.34, 0.48, 2.42], [-0.18, 0.48, 2.42], [0.18, 0.48, 2.42], [0.34, 0.48, 2.42]],
+    power: 980, weight: 1380, speed: 382, grip: 1.32, edge: 1.06, tint: 6,
     turboPower: 1.62, turboCap: 125, turboDrain: 26, turboRecharge: 1.2, turboTopBonus: 58,
-    defaultDesign: [1, 2, 2], pitchScale: 1.19,
-    tagline: 'Flagship hypercar with brutal AWD launch and plasma nitro.'
+    defaultDesign: [0, 0, 0], pitchScale: 1.19,
+    tagline: 'Teardrop LMP hypercar with sculpted aero pods, dorsal shark fin, turbofan rims, and quad cannons.'
   },
   {
-    name: 'Strale Stratos', brand: 'Verona', year: '1986', type: 'Group B Rally Twin-turbo V6',
-    drivetrain: 'AWD', modelId: 2, pi: 848, cls: 'S1', aeroKit: 'rally',
-    power: 540, weight: 1120, speed: 298, grip: 1.19, edge: 0.955, tint: 2,
+    name: 'Delta Stratos B', brand: 'Veloce', year: '1986', type: 'Group B Rally Twin-turbo V6',
+    drivetrain: 'AWD', modelId: 2, customMesh: true,
+    meshPath: './models/cars/5', blendPath: 'art/cars/delta-stratos.blend',
+    pi: 848, cls: 'S1', aeroKit: 'none',
+    exhaustOffsets: [[-0.46, 0.25, 2.08], [0.46, 0.25, 2.08]],
+    power: 540, weight: 1120, speed: 298, grip: 1.19, edge: 0.99, tint: 2,
     turboPower: 1.54, turboCap: 110, turboDrain: 22, turboRecharge: 1.32, turboTopBonus: 44,
-    defaultDesign: [3, 0, 2], pitchScale: 0.93,
-    tagline: 'Homologation rally monster with instant rain grip and fast spool.'
+    defaultDesign: [0, 0, 0], pitchScale: 0.93,
+    tagline: 'Box-fender Group B hatch with 4-lamp rally bar, roof scoop, twin-plane wing, and mud flaps.'
   },
   {
-    name: 'Corsa Spyder', brand: 'Verona', year: '2026', type: 'Twin-turbo flat six · Targa',
-    drivetrain: 'AWD', modelId: 0, pi: 894, cls: 'S1', aeroKit: 'spyder',
-    power: 615, weight: 1475, speed: 322, grip: 1.13, edge: 0.994, tint: 5,
+    name: 'Barchetta Spyder', brand: 'Veloce', year: '2026', type: 'Open-top flat six · Twin-turbo',
+    drivetrain: 'AWD', modelId: 0, customMesh: true,
+    meshPath: './models/cars/6', blendPath: 'art/cars/barchetta-spyder.blend',
+    pi: 894, cls: 'S1', aeroKit: 'none',
+    exhaustOffsets: [[-0.46, 0.25, 2.28], [0.46, 0.25, 2.28]],
+    power: 615, weight: 1475, speed: 322, grip: 1.13, edge: 1.00, tint: 7,
     turboPower: 1.44, turboCap: 105, turboDrain: 23, turboRecharge: 1.12, turboTopBonus: 46,
-    defaultDesign: [1, 2, 1], pitchScale: 1.02,
-    tagline: 'Grand touring elegance tuned for effortless coastal high-speed cruising.'
+    defaultDesign: [0, 0, 0], pitchScale: 1.02,
+    tagline: 'Roof-less speedster with wrap-around glass, twin headrest humps, visible cockpit, and ducktail.'
   },
   {
-    name: 'Falco Corsa Evo', brand: 'Verona', year: '2026', type: 'Supercharged V10 · GT-E',
-    drivetrain: 'RWD', modelId: 1, pi: 984, cls: 'S2', aeroKit: 'endurance',
-    power: 845, weight: 1320, speed: 365, grip: 1.29, edge: 1.04, tint: 1,
-    turboPower: 1.55, turboCap: 115, turboDrain: 24, turboRecharge: 1.2, turboTopBonus: 52,
-    defaultDesign: [3, 0, 3], pitchScale: 1.15,
-    tagline: 'Endurance-spec aero giant built to devour mountain hairpins.'
-  },
-  {
-    name: 'Strale Drift 84', brand: 'Verona', year: '1984', type: 'High-angle Twin-turbo V6',
-    drivetrain: 'RWD', modelId: 2, pi: 799, cls: 'A', aeroKit: 'drift',
-    power: 485, weight: 1090, speed: 292, grip: 0.94, edge: 0.955, tint: 7,
+    name: 'Kuro Drift 84', brand: 'Veloce', year: '1984', type: 'High-angle Twin-turbo V6',
+    drivetrain: 'RWD', modelId: 2, customMesh: true,
+    meshPath: './models/cars/7', blendPath: 'art/cars/kuro-drift.blend',
+    pi: 799, cls: 'A', aeroKit: 'none',
+    exhaustOffsets: [[0.48, 0.24, 2.26]],
+    power: 485, weight: 1090, speed: 292, grip: 0.94, edge: 1.00, tint: 5,
     turboPower: 1.58, turboCap: 120, turboDrain: 20, turboRecharge: 1.6, turboTopBonus: 48,
-    defaultDesign: [2, 1, 1], pitchScale: 0.85,
-    tagline: 'Wide-angle drift build that fills the boost tank every corner.'
+    defaultDesign: [0, 0, 0], pitchScale: 0.85,
+    tagline: 'Angular fastback drift icon with pop-up pods, rear louvers, intercooler, and deep-dish rims.'
   }
 ]
 
@@ -99,29 +115,25 @@ export const extendedSetup = [
   { wb: 2.49, radius: 0.334, front: 0.484, height: 0.528, inertia: 1.47, drive: 0,
     nose: 2.215, tail: 2.208, redline: 7440, gears: [82, 133, 191, 243, 292],
     corner: 10.1, aero: 0.000089, delivery: 0.235, spring: 0.873, brakes: 0.646, lock: 0.524, boost: 0.941 },
-  // 3: Corsa GT3 RS
-  { wb: 2.54, radius: 0.352, front: 0.412, height: 0.435, inertia: 1.48, drive: 0,
-    nose: 2.24, tail: 2.274, redline: 8600, gears: [78, 122, 172, 221, 268, 308, 355],
+  // 3: Apex GT3 RS (matches apex-gt3.blend)
+  { wb: 2.54, radius: 0.358, front: 0.412, height: 0.435, inertia: 1.48, drive: 0,
+    nose: 2.28, tail: 2.26, redline: 8600, gears: [78, 122, 172, 221, 268, 308, 355],
     corner: 13.4, aero: 0.000245, delivery: 0.062, spring: 1.24, brakes: 0.625, lock: 0.495, boost: 1.07, shiftTime: 0.088 },
-  // 4: Falco Hyper X
-  { wb: 2.77, radius: 0.364, front: 0.442, height: 0.392, inertia: 1.56, drive: 0.38,
-    nose: 2.305, tail: 2.36, redline: 9200, gears: [94, 146, 200, 254, 306, 352, 405],
+  // 4: Solstice Hyper X (matches solstice-hyper.blend)
+  { wb: 2.77, radius: 0.372, front: 0.442, height: 0.392, inertia: 1.56, drive: 0.38,
+    nose: 2.38, tail: 2.36, redline: 9200, gears: [94, 146, 200, 254, 306, 352, 405],
     corner: 14.2, aero: 0.00029, delivery: 0.045, spring: 1.28, brakes: 0.635, lock: 0.47, boost: 1.15, shiftTime: 0.068 },
-  // 5: Strale Stratos
-  { wb: 2.49, radius: 0.334, front: 0.468, height: 0.492, inertia: 1.42, drive: 0.44,
-    nose: 2.215, tail: 2.208, redline: 7950, gears: [74, 118, 166, 215, 264, 310],
+  // 5: Delta Stratos B (matches delta-stratos.blend)
+  { wb: 2.49, radius: 0.336, front: 0.468, height: 0.492, inertia: 1.42, drive: 0.44,
+    nose: 2.08, tail: 2.02, redline: 7950, gears: [74, 118, 166, 215, 264, 310],
     corner: 12.6, aero: 0.000148, delivery: 0.09, spring: 1.02, brakes: 0.638, lock: 0.56, boost: 1.08, shiftTime: 0.115 },
-  // 6: Corsa Spyder
-  { wb: 2.54, radius: 0.352, front: 0.425, height: 0.458, inertia: 1.53, drive: 0.36,
-    nose: 2.24, tail: 2.274, redline: 8100, gears: [75, 118, 166, 214, 258, 298, 340],
+  // 6: Barchetta Spyder (matches barchetta-spyder.blend)
+  { wb: 2.54, radius: 0.354, front: 0.425, height: 0.458, inertia: 1.53, drive: 0.36,
+    nose: 2.26, tail: 2.22, redline: 8100, gears: [75, 118, 166, 214, 258, 298, 340],
     corner: 12.0, aero: 0.000168, delivery: 0.082, spring: 1.06, brakes: 0.612, lock: 0.49, boost: 1.03, shiftTime: 0.11 },
-  // 7: Falco Corsa Evo
-  { wb: 2.77, radius: 0.364, front: 0.435, height: 0.398, inertia: 1.58, drive: 0,
-    nose: 2.305, tail: 2.36, redline: 9050, gears: [90, 138, 189, 240, 290, 336, 384],
-    corner: 13.9, aero: 0.000278, delivery: 0.055, spring: 1.26, brakes: 0.642, lock: 0.468, boost: 1.12, shiftTime: 0.075 },
-  // 8: Strale Drift 84
-  { wb: 2.49, radius: 0.334, front: 0.49, height: 0.502, inertia: 1.39, drive: 0,
-    nose: 2.215, tail: 2.208, redline: 8000, gears: [78, 126, 178, 232, 286, 316],
+  // 7: Kuro Drift 84 (matches kuro-drift.blend)
+  { wb: 2.49, radius: 0.338, front: 0.49, height: 0.502, inertia: 1.39, drive: 0,
+    nose: 2.22, tail: 2.18, redline: 8000, gears: [78, 126, 178, 232, 286, 316],
     corner: 10.6, aero: 0.000112, delivery: 0.095, spring: 0.96, brakes: 0.652, lock: 0.64, boost: 1.06, shiftTime: 0.12 }
 ]
 
