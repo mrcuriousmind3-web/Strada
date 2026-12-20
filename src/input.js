@@ -9,7 +9,7 @@ const commands={
 const directions={
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'throttle',ArrowDown:'brake',
   KeyW:'throttle',KeyS:'brake',KeyA:'left',KeyD:'right',Space:'hand',
-  ShiftLeft:'boost',ShiftRight:'boost',
+  ShiftLeft:'boost',ShiftRight:'boost',Numpad0:'hand2',Slash:'hand2',
   KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back'
 }
 const menuKeys=new Set(['KeyG','Enter','Equal','Minus','NumpadAdd','NumpadSubtract'])
@@ -26,6 +26,7 @@ export class Input {
     this.readPads=true
     this.controller=false
     this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0,boost:0}
+    this.values2={turn:0,throttle:0,brake:0,hand:0,boost:0}
     const unlock=()=>app.audio.start()
     addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
@@ -63,16 +64,20 @@ export class Input {
     this.keys.clear()
     this.deck.clear()
     this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=this.values.boost=0
+    this.values2.turn=this.values2.throttle=this.values2.brake=this.values2.hand=this.values2.boost=0
   }
   read(){
-    const {app,values:v}=this
+    const {app,values:v,values2:v2}=this
+    const split=!!app.split?.active
     v.turn=v.throttle=v.brake=v.hand=v.look=v.back=v.boost=0
-    const apply=type=>{
-      if(type==='left')v.turn--
-      else if(type==='right')v.turn++
-      else if(type==='lookLeft')v.look--
-      else if(type==='lookRight')v.look++
-      else if(type)v[type]=1
+    v2.turn=v2.throttle=v2.brake=v2.hand=v2.boost=0
+    const apply=(type,target=v)=>{
+      if(type==='left')target.turn--
+      else if(type==='right')target.turn++
+      else if(type==='lookLeft')target.look--
+      else if(type==='lookRight')target.look++
+      else if(type==='hand2')target.hand=1
+      else if(type)target[type]=1
     }
     let pad
     // A denied Gamepad API in an embedded browser must not block keys.
@@ -112,10 +117,21 @@ export class Input {
       break
     }
     this.feedback.attach(app.prefs.vibration&&this.controller&&!app.menu.page?this.pad:null)
-    for(const code of this.keys)apply(directions[code])
+    for(const code of this.keys){
+      if(split){
+        if(code==='ArrowLeft'||code==='ArrowRight'||code==='ArrowUp'||code==='ArrowDown'||code==='ShiftRight'||code==='Numpad0'||code==='Slash'){
+          apply(directions[code],v2)
+        }else if(code!=='hand2'){
+          apply(directions[code],v)
+        }
+      }else if(directions[code]!=='hand2'){
+        apply(directions[code],v)
+      }
+    }
     this.deck.read(v)
     v.turn=clamp(v.turn,-1,1)
     v.look=clamp(v.look,-1,1)
+    v2.turn=clamp(v2.turn,-1,1)
     return v
   }
 }

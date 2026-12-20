@@ -248,11 +248,16 @@ export class Party {
     a.prefs.sky = this.settings.sky
     a.selectMap(map.id, false)
 
-    // Assign grid lanes by roster position
-    const ids = Array.from(this.net.members.keys()).sort()
-    const slot = Math.max(0, ids.indexOf(this.net.selfId))
-    const startD = map.start + Math.floor(slot / 2) * 7.5
+    // Assign even side-by-side grid slots: Host (P1) strictly LEFT (-1.65), first Guest (P2) strictly RIGHT (+1.65)
+    const members = Array.from(this.net.members.values())
+    const ordered = [
+      ...members.filter(m => m.isHost),
+      ...members.filter(m => !m.isHost).sort((x, y) => x.id.localeCompare(y.id))
+    ].map(m => m.id)
+    const slot = Math.max(0, ordered.indexOf(this.net.selfId))
+    const startD = map.start + Math.floor(slot / 2) * 8.0
     const startL = slot % 2 === 0 ? -1.65 : 1.65
+    a.splitView = true
 
     a.state.partyActive = true
     a.restart(startD, this.settings.mode === 'race' ? 'drive' : 'drive')
@@ -331,6 +336,7 @@ export class Party {
     car.wrecked = !!st.wr
     car.boostLevel = st.bo ?? 0
     car.boostBurst = st.bb ?? 0
+    car.turboPct = st.tr ?? 1
   }
 
   tick(s, dt) {
@@ -394,6 +400,7 @@ export class Party {
         rv: s.reverseLight ? 1 : 0,
         bo: Math.round((s.boostLevel || 0) * 100) / 100,
         bb: Math.round((s.boostBurst || 0) * 100) / 100,
+        tr: Math.round(((s.turbo ?? 100) / (s.turboCap || 100)) * 100) / 100,
         wr: s.wrecked ? 1 : 0,
         fn: s.finished ? 1 : 0,
         ft: s.finished ? s.timing : null,

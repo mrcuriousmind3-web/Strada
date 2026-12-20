@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { carMeta } from './catalog.js'
+import { createNitroRig } from './nitro-fx.js'
 
 // Procedural 3D aero kits (carbon swan-neck GT wings, splitters, diffusers,
 // rally roof scoops) + glowing twin Nitro exhaust flame cones attached to Motor.
@@ -99,34 +100,7 @@ function buildRoofScoop(y = 1.31, z = -0.02, accent = 0xffc353) {
   return g
 }
 
-function buildExhaustFlames(modelId, customOffsets) {
-  const g = new T.Group()
-  g.name = 'NitroFlames'
-  const outerGeo = new T.ConeGeometry(0.11, 1.35, 14, 1, true)
-  outerGeo.rotateX(Math.PI * 0.5)
-  outerGeo.translate(0, 0, 0.675)
-
-  const innerGeo = new T.ConeGeometry(0.058, 0.92, 12, 1, true)
-  innerGeo.rotateX(Math.PI * 0.5)
-  innerGeo.translate(0, 0, 0.46)
-
-  const outerMat = new T.MeshBasicMaterial({
-    color: 0x00d9ff,
-    transparent: true,
-    opacity: 0.72,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-    side: T.DoubleSide
-  })
-  const innerMat = new T.MeshBasicMaterial({
-    color: 0xfff4ff,
-    transparent: true,
-    opacity: 0.95,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-    side: T.DoubleSide
-  })
-
+function buildExhaustFlames(modelId, customOffsets, layer = 2) {
   const offsets = customOffsets?.length
     ? customOffsets
     : modelId === 1
@@ -134,45 +108,7 @@ function buildExhaustFlames(modelId, customOffsets) {
       : modelId === 2
         ? [[-0.48, 0.30, 2.18], [0.48, 0.30, 2.18]]
         : [[-0.36, 0.31, 2.24], [0.36, 0.31, 2.24]]
-
-  const jets = offsets.map(([x, y, z]) => {
-    const j = new T.Group()
-    j.position.set(x, y, z)
-    j.add(new T.Mesh(outerGeo, outerMat))
-    j.add(new T.Mesh(innerGeo, innerMat))
-    g.add(j)
-    return j
-  })
-
-  // Soft rear cyan exhaust glow point light
-  const glow = new T.PointLight(0x00d9ff, 0, 9, 1.8)
-  glow.position.set(0, 0.42, 2.7)
-  g.add(glow)
-
-  g.visible = false
-  return {
-    group: g,
-    update(level = 0, burst = 0, time = 0) {
-      const power = Math.max(level, burst * 0.68)
-      if (power < 0.03) {
-        g.visible = false
-        glow.intensity = 0
-        return
-      }
-      g.visible = true
-      const flicker = 0.84 + 0.28 * Math.sin(time * 88) + 0.14 * Math.sin(time * 143)
-      const scaleZ = Math.max(0.12, power * flicker * (1 + burst * 0.45))
-      const scaleXY = 0.65 + 0.42 * power
-      for (let i = 0; i < jets.length; i++) {
-        jets[i].scale.set(scaleXY, scaleXY, scaleZ * (i ? 0.94 : 1.04))
-      }
-      outerMat.color.setHex(burst > 0.35 && level < 0.3 ? 0xff7a18 : 0x00d9ff)
-      outerMat.opacity = Math.min(0.88, power * 0.78)
-      innerMat.opacity = Math.min(1, power * 0.98)
-      glow.color.setHex(burst > 0.35 && level < 0.3 ? 0xff8a24 : 0x00d9ff)
-      glow.intensity = power * 5.2
-    }
-  }
+  return createNitroRig(offsets, layer)
 }
 
 export function attachAeroKit(motor, carId, layer = 2) {
@@ -213,8 +149,7 @@ export function attachAeroKit(motor, carId, layer = 2) {
   kitGroup.traverse(o => { if (o.isMesh) o.layers.set(layer) })
   motor.shell.add(kitGroup)
 
-  const flames = buildExhaustFlames(mId, meta.exhaustOffsets)
-  flames.group.traverse(o => { if (o.isMesh || o.isLight) o.layers.set(layer) })
+  const flames = buildExhaustFlames(mId, meta.exhaustOffsets, layer)
   motor.shell.add(flames.group)
   motor.updateFlames = flames.update
   motor.kitId = carId
