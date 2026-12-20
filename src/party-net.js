@@ -47,7 +47,10 @@ export class PartyNet {
     this.hostConn = null      // DataConnection (guest side)
     this.members = new Map()  // id -> { id, name, carId, tint, design, ready, isHost, color, lastSeen, state }
     this.closed = false
+    this.joined = false
+    this.selfReady = false
     this.pingTimer = null
+    this._visHandler = null
   }
 
   hostPeerId(code) {
@@ -104,56 +107,72 @@ export class PartyNet {
     return this.code
   }
 
+  startGuestKeepalive() {
+    clearInterval(this.pingTimer)
+    const sendPing = () => {
+      if (this.closed || this.role !== 'guest') return
+      this.sendToHost({ t: 'ping', profile: this.selfProfile, ready: this.selfReady })
+    }
+    this.pingTimer = setInterval(sendPing, 4000)
+    if (!this._visHandler && typeof document !== 'undefined') {
+      this._visHandler = () => { if (!document.hidden) sendPing() }
+      document.addEventListener('visibilitychange', this._visHandler)
+    }
+  }
+
   async joinGuest(code, profile) {
     this.role = 'guest'
     this.code = cleanCode(code)
     this.closed = false
+    this.joined = false
+    this.selfReady = false
     this.selfProfile = { ...profile, id: this.selfId }
     this.attachBroadcast()
 
     // First send a quick local BroadcastChannel knock in case host is another tab on this device
     let joinedLocal = false
-    this.localJoinResolve = () => { joinedLocal = true }
+    this.localJoinResolve = () => { joinedLocal = true; this.joined = true }
     this.sendBC({ t: 'hello', from: this.selfId, profile: this.selfProfile })
 
-    await new Promise(r => setTimeout(r, 320))
+    await new Promise(r => setTimeout(r, 380))
     if (joinedLocal || this.closed) {
+      if (!this.closed) this.startGuestKeepalive()
       this.h.onUpdate?.()
       return this.code
     }
 
-    // Otherwise connect via PeerJS WebRTC to remote host
+    // Otherwise connect via PeerJS WebRTC to remote host (still allowing late BC roster resolution)
     const Peer = await loadPeer()
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('host-unreachable')), 12000)
+      const done = err => {
+        clearTimeout(timeout)
+        if (this.joined || this.closed) { resolve(); return }
+        if (err) reject(err); else resolve()
+      }
+      this.localJoinResolve = () => { joinedLocal = true; this.joined = true; done() }
+      const timeout = setTimeout(() => done(new Error('host-unreachable')), 12000)
       const p = new Peer(`${ROOM_PREFIX}${this.code}-${this.selfId}`, {
         config: { iceServers: STUN_SERVERS },
         debug: 0
       })
       this.peer = p
       p.on('open', () => {
-        if (this.closed) { clearTimeout(timeout); resolve(); return }
+        if (this.closed || this.joined) { done(); return }
         const conn = p.connect(this.hostPeerId(this.code), { reliable: false, serialization: 'json' })
         this.hostConn = conn
         conn.on('open', () => {
-          clearTimeout(timeout)
-          conn.send({ t: 'hello', from: this.selfId, profile: this.selfProfile })
-          resolve()
+          conn.send({ t: 'hello', from: this.selfId, profile: this.selfProfile, ready: this.selfReady })
+          done()
         })
         conn.on('data', msg => this.handleMessage(msg, null))
         conn.on('close', () => {
-          if (!this.closed) this.h.onClosed?.('Host closed the party.')
+          if (!this.closed && !joinedLocal) this.h.onClosed?.('Host closed the party.')
         })
-        conn.on('error', err => {
-          clearTimeout(timeout)
-          reject(err)
-        })
+        conn.on('error', err => done(err))
       })
-      p.on('error', err => {
-        clearTimeout(timeout)
-        reject(err)
-      })
+      p.on('error', err => done(err))
     })
+    if (!this.closed) this.startGuestKeepalive()
     this.h.onUpdate?.()
     return this.code
   }
@@ -211,12 +230,29 @@ export class PartyNet {
           ...msg.profile,
           id: msg.from,
           isHost: false,
-          ready: false,
+          ready: !!msg.ready,
           lastSeen: Date.now(),
           state: null
         })
         this.broadcastRoster()
         this.h.onUpdate?.()
+      } else if (msg.t === 'ping') {
+        const m = this.members.get(msg.from)
+        if (m) {
+          m.lastSeen = Date.now()
+        } else if (msg.profile && this.members.size < MAX_PLAYERS) {
+          if (via && via !== 'bc') this.conns.set(msg.from, via)
+          this.members.set(msg.from, {
+            ...msg.profile,
+            id: msg.from,
+            isHost: false,
+            ready: !!msg.ready,
+            lastSeen: Date.now(),
+            state: null
+          })
+          this.broadcastRoster()
+          this.h.onUpdate?.()
+        }
       } else if (msg.t === 'profile') {
         const m = this.members.get(msg.from)
         if (m) {
@@ -259,6 +295,7 @@ export class PartyNet {
       return
     }
     if (msg.t === 'roster') {
+      this.joined = true
       this.localJoinResolve?.()
       this.localJoinResolve = null
       this.settings = msg.settings
@@ -316,7 +353,7 @@ export class PartyNet {
     const now = Date.now()
     let changed = false
     for (const [id, m] of this.members) {
-      if (!m.isHost && now - (m.lastSeen || 0) > 15000) {
+      if (!m.isHost && now - (m.lastSeen || 0) > 90000) {
         this.conns.delete(id)
         this.members.delete(id)
         changed = true
@@ -329,6 +366,7 @@ export class PartyNet {
   }
 
   updateSelf(profile) {
+    this.selfProfile = { ...this.selfProfile, ...profile, id: this.selfId }
     const m = this.members.get(this.selfId)
     if (m) Object.assign(m, profile)
     if (this.role === 'host') {
@@ -340,6 +378,7 @@ export class PartyNet {
   }
 
   setReady(ready) {
+    this.selfReady = !!ready
     const m = this.members.get(this.selfId)
     if (m) m.ready = !!ready
     if (this.role === 'host') {
@@ -405,6 +444,10 @@ export class PartyNet {
     if (this.closed) return
     this.closed = true
     clearInterval(this.pingTimer)
+    if (this._visHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._visHandler)
+      this._visHandler = null
+    }
     if (this.role === 'host') this.broadcast({ t: 'closed' })
     else this.sendToHost({ t: 'leave' })
     try { this.bc?.close() } catch {}
