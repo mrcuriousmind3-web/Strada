@@ -22,7 +22,7 @@ import {surfaceMaterials} from './surface.js'
 import {Landscape} from './landscape.js'
 import {corridor} from './road.js'
 import {RoadBands} from './road-bands.js'
-import {vehicleData,Motor,lineup} from './motor.js'
+import {vehicleData,playerVehicleData,Motor,lineup} from './motor.js'
 import {modelIdOf} from './catalog.js'
 import {HorizonGuides} from './horizon-fx.js'
 import {ContactTrails} from './contact-trails.js'
@@ -218,24 +218,29 @@ export class Renderer {
   }
   model(id){
     if(this.data[id])return Promise.resolve(this.data[id])
-    if(!this.models.has(id))this.models.set(id,vehicleData(id).then(model=>this.data[id]=model)
-      .finally(()=>this.models.delete(id)))
+    if(!this.models.has(id)){
+      const load=lineup[id]?.customMesh?playerVehicleData(id):vehicleData(id)
+      this.models.set(id,load.then(model=>this.data[id]=model)
+        .finally(()=>this.models.delete(id)))
+    }
     return this.models.get(id)
   }
   async changeCar(id,tint=lineup[id].tint){
     const mId=modelIdOf(id)
-    if(!this.data[mId])await this.model(mId)
-    prepareCoachView(this.data[mId])
+    const custom=!!lineup[id]?.customMesh
+    const key=custom?id:mId
+    if(!this.data[key])await this.model(key)
+    prepareCoachView(this.data[key])
     this.crashes?.reset()
     this.cockpit?.repair?.()
     if(this.car){
-      this.crashes?.prepareBodies?.([this.data[mId]])
+      this.crashes?.prepareBodies?.([this.data[key]])
       this.car.removeFromParent()
       this.reflector.removeFromParent()
     }
-    let pair=this.garage.get(mId)
+    let pair=this.garage.get(key)
     if(!pair){
-      const car=new Motor(this.data[mId],this.u,common,tint,this.data[0])
+      const car=new Motor(this.data[key],this.u,common,tint,this.data[0])
       car.traverse(o=>o.layers.set(2))
       car.renderOrder=-40
       const z=new T.Mesh(car.shell.geometry,new T.ShaderMaterial({
@@ -248,11 +253,15 @@ export class Renderer {
       z.name='Shell depth'
       car.shell.add(z)
       car.cover=z
-      const reflector=new Motor(this.trafficData[mId],this.u,common,tint)
+      let liteData=this.trafficData[mId]
+      if(custom){
+        try{liteData=await playerVehicleData(id,true)}catch{}
+      }
+      const reflector=new Motor(liteData,this.u,common,tint)
       reflector.traverse(o=>o.layers.set(8))
       reflector.renderOrder=-38
       pair={car,reflector}
-      this.garage.set(mId,pair)
+      this.garage.set(key,pair)
     }
     this.car=pair.car
     this.reflector=pair.reflector
@@ -376,7 +385,8 @@ export class Renderer {
   // local car. Both can select the same model: their paint, wheel frames,
   // glass and damage must still be independent. Reuse prepared geometry.
   partner(t){
-    const id=modelIdOf(t.carId??t.id)
+    const cid=t.carId??t.id
+    const id=lineup[cid]?.customMesh?cid:modelIdOf(cid)
     if(!this.data[id]){
       if(!t.requested){
         t.requested=true

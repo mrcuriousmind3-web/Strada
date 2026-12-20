@@ -22,9 +22,9 @@ export function paint(p){
   const rgb=typeof p==='string'?p:colours[p][1]
   return new T.Color(rgb).convertLinearToSRGB()
 }
-export async function vehicleData(id,lite=false){
-  const res=await binary('./models/'+id+(lite?'-lite':'')+'.car')
-  if(!res.ok) throw Error('Vehicle '+id+' unavailable')
+async function parseCarBinary(url, id, variant, label, lite, customMesh){
+  const res=await binary(url)
+  if(!res.ok) throw Error('Vehicle '+variant+' unavailable')
   const buf=await res.arrayBuffer()
   if(new Uint32Array(buf,0,1)[0]!==0x31525453) throw Error('Invalid vehicle data')
   const [offset,radius,frontRadius,rear,front,tail]=new Float32Array(buf,4,6)
@@ -49,9 +49,18 @@ export async function vehicleData(id,lite=false){
     g.computeBoundingSphere()
     return g
   }
-  const variant=id
+  return prepareCalipers({id,variant,label,lite,customMesh,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
+}
+export async function vehicleData(id,lite=false){
+  const url='./models/'+id+(lite?'-lite':'')+'.car'
   const label=localVehicles[id-3]??lineup[id]?.name
-  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
+  return parseCarBinary(url,id%3,id,label,lite,false)
+}
+export async function playerVehicleData(carId,lite=false){
+  const meta=lineup[carId]
+  if(!meta?.customMesh)return vehicleData(modelIdOf(carId),lite)
+  const url=meta.meshPath+(lite?'-lite':'')+'.car'
+  return parseCarBinary(url,modelIdOf(carId),carId,meta.name,lite,true)
 }
 const vertexShader=/*glsl*/`
 varying vec3 vLocal,vWorld,vNormal,vFace;
