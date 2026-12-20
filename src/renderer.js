@@ -98,6 +98,10 @@ export class Renderer {
     this.camera.layers.enable(6)
     this.camera.layers.enable(7)
     this.camera.layers.enable(9) // Opaque foreground depth, main camera only
+    this.splitCamera=new T.PerspectiveCamera(51,.88,.222,6600)
+    for(const l of [1,2,3,4,5,6,7])this.splitCamera.layers.enable(l)
+    this.p2Motor=null
+    this.p2CarKey=null
     this.stage=new T.Group()
     this.scene.add(this.stage)
     this.chunks=new Map()
@@ -589,7 +593,77 @@ export class Renderer {
     this.r.render(this.scene,this.camera)
     this.optics.finish(this.r)
   }
-  draw(s,time,orbit,still=false){
+  removeP2(){
+    if(this.p2Motor){
+      this.p2Motor.removeFromParent()
+      this.p2Motor=null
+      this.p2CarKey=null
+    }
+  }
+  async ensureP2(carId,tint,design){
+    const custom=!!lineup[carId]?.customMesh
+    const key=custom?carId:modelIdOf(carId)
+    if(!this.data[key])await this.model(key)
+    if(this.p2CarKey!==carId||!this.p2Motor){
+      this.removeP2()
+      const own={...this.u,playerPos:{value:new V()},playerDir:{value:new V(0,0,-1)},odometer:{value:0}}
+      const m=new Motor(this.data[key],own,common,tint,this.data[0])
+      m.params.surfaceTag.value=.78
+      m.setKit?.(carId,5)
+      m.traverse(o=>o.layers.set(5))
+      this.p2Motor=m
+      this.p2CarKey=carId
+      this.scene.add(m)
+    }
+    this.p2Motor.setPaint(tint)
+    if(design)this.p2Motor.setDesign(design)
+    return this.p2Motor
+  }
+  updateP2State(p2){
+    if(!p2?.state)return
+    if(this.p2CarKey!==p2.carId||!this.p2Motor){
+      if(!this.p2Loading){
+        this.p2Loading=true
+        this.ensureP2(p2.carId,p2.tint,p2.design).finally(()=>{this.p2Loading=false})
+      }
+      return
+    }
+    const s=p2.state,m=this.p2Motor
+    const a=heading(s.d)+(s.yaw||0)
+    m.position.copy(roadPoint(s.d,s.l,-.00117*s.l*s.l+.009))
+    m.rotation.set(Math.atan(grade(s.d)),-a,Math.atan(bank(s.d)),'YXZ')
+    const brake=s.brakeLight??s.brake??0
+    const light=Math.max(this.u.under.value,s.lamps||0,this.rig.style==='night'?1:0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
+    m.params.playerPos.value.copy(m.position)
+    m.params.playerDir.value.set(Math.sin(a),0,-Math.cos(a))
+    m.params.odometer.value=s.d
+    m.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,null)
+    m.updateFlames?.(s.boostLevel||0,s.boostBurst||0,s.time||0)
+    m.updateAero?.(s)
+    m.updateMatrixWorld()
+  }
+  aimChaseCamera(cam,s,pos,aspectOverride){
+    const {d,vel}=s
+    const g=grade(d),a=heading(d)
+    const speed=smooth(2,70,Math.abs(vel||0))
+    cam.aspect=aspectOverride
+    cam.near=.222
+    const relAspect=clamp(1.57/aspectOverride,1,2.4)
+    const rot=a+(s.camYaw??s.yaw??0)*.42
+    const z=5.55+(relAspect-1)*.55+speed*.28
+    const y=2.12+(relAspect-1)*.25
+    const lead=heading(d+12+speed*8)-a
+    const da=rot+.196*lead
+    cam.position.copy(pos)
+    cam.position.x-=Math.sin(rot)*z
+    cam.position.z+=Math.cos(rot)*z
+    cam.position.y+=y-g*z+(s.shake||0)
+    const boostFov=this.reducedMotion?0:(s.boostLevel||0)*7.5
+    cam.fov=52+(relAspect-1)*5+speed*6+boostFov
+    cam.rotation.set(Math.atan(g)-.147+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*.48,'YXZ')
+    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  }
+  draw(s,time,orbit,still=false,splitInfo=null){
     this.r.info.reset()
     const d=s.d
     this.stream(d)
@@ -608,6 +682,8 @@ export class Renderer {
     const shutter=this.motion&&!still&&!orbit
     this.updateCar(s,shutter)
     this.cockpit.depthEnabled=this.cabinDepth!==false&&this.adaptive&&!still&&!orbit
+    const splitActive=!!(splitInfo?.active&&!orbit&&!still)
+    if(splitActive&&splitInfo.mode==='local')this.updateP2State(splitInfo.p2)
     this.positionCamera(s,orbit)
     this.lens.set(this.camera,this.car,orbit,this.cockpit)
     this.updateTraffic(s,orbit,shutter)
@@ -665,11 +741,44 @@ export class Renderer {
       this.cockpit.sunMap.update(this.r,moving?Math.min(2048,sunWidth):sunWidth,!!orbit,reframe,moving)
     }
     this.nature.selectPass(0)
-    this.optics.expose(this.camera,this.car,time,reframe,still||!!orbit||time===0,this.motion,0,this.lens)
+    this.optics.expose(this.camera,this.car,time,reframe||splitActive,still||!!orbit||splitActive||time===0,this.motion&&!splitActive,0,this.lens)
     this.prevView=this.camIndex
     this.force=false
-    this.visible(d,around?this.view.back:74,this.view.ahead)
+    this.visible(d,around||splitActive?Math.max(this.view.back,240):74,splitActive?Math.max(this.view.ahead,280):this.view.ahead)
     this.r.setRenderTarget(this.mainTarget)
+    if(splitActive){
+      const mw=this.mainTarget.width,mh=this.mainTarget.height,half=Math.floor(mw/2)
+      // Left half: Player 1 (Host / P1 car on LEFT lane)
+      // Right half: Player 2 (Guest / P2 car on RIGHT lane)
+      const leftState=splitInfo.p1.state
+      const rightState=splitInfo.p2.state
+      const leftPos=roadPoint(leftState.d,leftState.l,-.00117*leftState.l*leftState.l+.009)
+      const rightPos=roadPoint(rightState.d,rightState.l,-.00117*rightState.l*rightState.l+.009)
+      this.car.visible=true
+      this.cockpit.root.visible=false
+      this.r.setScissorTest(true)
+      try{
+        this.aimChaseCamera(this.camera,leftState,leftPos,half/mh)
+        this.u.eyePos.value.copy(this.camera.position)
+        this.r.setViewport(0,0,half,mh)
+        this.r.setScissor(0,0,half,mh)
+        this.r.render(this.scene,this.camera)
+
+        this.aimChaseCamera(this.splitCamera,rightState,rightPos,(mw-half)/mh)
+        this.u.eyePos.value.copy(this.splitCamera.position)
+        this.r.setViewport(half,0,mw-half,mh)
+        this.r.setScissor(half,0,mw-half,mh)
+        this.r.render(this.scene,this.splitCamera)
+      }finally{
+        this.r.setScissorTest(false)
+        this.r.setViewport(0,0,mw,mh)
+        this.camera.aspect=this.width/this.height
+        this.camera.updateProjectionMatrix()
+      }
+      this.optics.finish(this.r)
+      this.frame++
+      return
+    }
     const restore=beginCoachView(this.car,this.camera,!around&&this.camIndex<2&&!still,this.crashes.player)
     const cover=this.car.cover
     if(cover){

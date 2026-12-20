@@ -183,7 +183,7 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={party:'Multiplayer Party',maps:'Festival Maps',lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={split:'2P Side-by-Side',splitFinish:'Race Result',party:'Multiplayer Party',maps:'Festival Maps',lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=lineup[s.carId]
     const mark=this.app.journey.option(s)
@@ -198,6 +198,7 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body=profChip+'<nav>'+row('resume','Resume','resume')+
+        row('split','2P Side-by-Side','duo','SPLIT')+
         row('party','Multiplayer Party','duo',this.app.party?.active?this.app.party.memberCount+'/8':'LIVE')+
         row('maps','Festival Maps','road',MAPS.length+' maps')+
         (event&&s.started?'':row('garage','Garage','car',lineup.length+' cars'))+
@@ -217,6 +218,14 @@ export class Menu {
         if(!event)shortcuts.unshift(['pilotDrive',s.autopilot?'Stop cruise':'Cruise','V'])
         footer=hints(...shortcuts)
       }
+    }
+    if(this.page==='split'){
+      body=this.app.split.markup(adjust)
+      footer=hints(['back','Back','Esc'])
+    }
+    if(this.page==='splitFinish'){
+      body=this.app.split.finishMarkup()
+      footer=hints(['back','Pause','Esc'])
     }
     if(this.page==='party'){
       body=this.app.party.markup(adjust)
@@ -267,22 +276,7 @@ export class Menu {
       footer=hints(['nextTab','Category','Q / E'],['decrease','Less','←'],['increase','More','→'],['back','Back','Esc'])
     }
     if(this.page==='garage'){
-      const paint=p.paints[s.carId]
-      const meta=carMeta(s.carId)
-      const cls=PI_CLASSES[meta.cls]||PI_CLASSES.A
-      const r=carRatings(s.carId)
-      const bar=(label,val)=>'<div class="statBar"><span>'+label+'</span><div><i style="width:'+val+'%"></i></div><b>'+(val/10).toFixed(1)+'</b></div>'
-      body='<div class="stack garageVeloce">'+
-       '<div class="garageHead"><span class="piBadge" style="--pi:'+cls.color+'"><em>'+cls.label+'</em>'+meta.pi+'</span><div><div class="kicker">'+meta.brand+' &nbsp;/&nbsp; '+meta.year+' &nbsp;/&nbsp; '+meta.drivetrain+'</div><div class="subhead">'+meta.name+'</div></div></div>'+
-       '<div class="detail">'+meta.tagline+'</div>'+
-       stats([['Power',meta.power+' hp'],['Weight',meta.weight.toLocaleString('en-US')+' kg'],['Top Speed',Math.round(meta.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],['Nitro Boost','+'+Math.round((meta.turboPower-1)*100)+'%']])+
-       '<div class="ratingBars">'+bar('Speed',r.speed)+bar('Handling',r.handling)+bar('Accel',r.accel)+bar('Braking',r.braking)+bar('Boost',r.boost)+'</div>'+
-       '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-       '<div class="carList">'+lineup.map((v,i)=>{
-         const cm=carMeta(i),pc=PI_CLASSES[cm.cls]||PI_CLASSES.A
-         return '<button class="row'+(s.carId===i?' selected':'')+'" data-action="car-'+i+'"><span class="piMini" style="background:'+pc.color+'">'+pc.label+' '+cm.pi+'</span><span>'+v.name+'</span><span class="end">'+v.drivetrain+(s.carId===i?' ✓':'')+'</span></button>'
-       }).join('')+'</div>'+
-       row('workshop','Customise Paint & Rims','tune',icon('arrow',15))+'</div>'
+      body=this.garageMarkup()
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='workshop'){
@@ -392,7 +386,51 @@ export class Menu {
       const text=this.root.querySelector('.optionHelp')
       if(text)text.textContent=help
     }
-    if(scroll&&this.page!=='splits')this.items[i].scrollIntoView({block:'nearest'})
+    if(scroll&&this.page!=='splits'&&this.page!=='garage')this.items[i].scrollIntoView({block:'nearest'})
+  }
+  garageMarkup(){
+    const {state:s,prefs:p}=this.app
+    const paint=p.paints[s.carId]
+    const meta=carMeta(s.carId)
+    const cls=PI_CLASSES[meta.cls]||PI_CLASSES.A
+    const r=carRatings(s.carId)
+    const bar=(label,val)=>'<div class="statBar"><span>'+label+'</span><div><i style="width:'+val+'%"></i></div><b>'+(val/10).toFixed(1)+'</b></div>'
+    return '<div class="garageShell">'+
+      '<div class="garagePinned" id="garagePinned">'+
+       '<div class="garageHead"><span class="piBadge" style="--pi:'+cls.color+'"><em>'+cls.label+'</em>'+meta.pi+'</span><div class="gTitle"><div class="kicker">'+meta.brand+' / '+meta.year+' / '+meta.drivetrain+'</div><div class="subhead">'+meta.name+'</div></div></div>'+
+       '<div class="garageSpecs"><span><b>'+meta.power+'</b> hp</span><span><b>'+meta.weight.toLocaleString('en-US')+'</b> kg</span><span><b>'+Math.round(meta.speed*(p.imperial?.621371:1))+'</b> '+(p.imperial?'mph':'km/h')+'</span><span><b>+'+Math.round((meta.turboPower-1)*100)+'%</b> NOS</span></div>'+
+       '<div class="ratingBars">'+bar('Speed',r.speed)+bar('Handling',r.handling)+bar('Accel',r.accel)+bar('Braking',r.braking)+bar('Boost',r.boost)+'</div>'+
+       '<div class="swatchRow"><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div><span class="swatchName">'+colours[paint][0]+'</span></div>'+
+      '</div>'+
+      '<div class="carList">'+lineup.map((v,i)=>{
+        const cm=carMeta(i),pc=PI_CLASSES[cm.cls]||PI_CLASSES.A
+        return '<button class="row'+(s.carId===i?' selected':'')+'" data-action="car-'+i+'"><span class="piMini" style="background:'+pc.color+'">'+pc.label+' '+cm.pi+'</span><span class="cName">'+v.name+'</span><span class="end">'+v.drivetrain+(s.carId===i?' ✓':'')+'</span></button>'
+      }).join('')+'</div>'+
+      '<button class="row garageCta" data-action="workshop">'+icon('tune')+'<span>Customise Paint &amp; Rims</span><span class="end">'+icon('arrow',15)+'</span></button>'+
+    '</div>'
+  }
+  updateGarageInPlace(){
+    const {state:s,prefs:p}=this.app
+    const pinned=$('garagePinned')
+    if(!pinned){this.build();return}
+    const paint=p.paints[s.carId]
+    const meta=carMeta(s.carId)
+    const cls=PI_CLASSES[meta.cls]||PI_CLASSES.A
+    const r=carRatings(s.carId)
+    const bar=(label,val)=>'<div class="statBar"><span>'+label+'</span><div><i style="width:'+val+'%"></i></div><b>'+(val/10).toFixed(1)+'</b></div>'
+    pinned.innerHTML=
+      '<div class="garageHead"><span class="piBadge" style="--pi:'+cls.color+'"><em>'+cls.label+'</em>'+meta.pi+'</span><div class="gTitle"><div class="kicker">'+meta.brand+' / '+meta.year+' / '+meta.drivetrain+'</div><div class="subhead">'+meta.name+'</div></div></div>'+
+      '<div class="garageSpecs"><span><b>'+meta.power+'</b> hp</span><span><b>'+meta.weight.toLocaleString('en-US')+'</b> kg</span><span><b>'+Math.round(meta.speed*(p.imperial?.621371:1))+'</b> '+(p.imperial?'mph':'km/h')+'</span><span><b>+'+Math.round((meta.turboPower-1)*100)+'%</b> NOS</span></div>'+
+      '<div class="ratingBars">'+bar('Speed',r.speed)+bar('Handling',r.handling)+bar('Accel',r.accel)+bar('Braking',r.braking)+bar('Boost',r.boost)+'</div>'+
+      '<div class="swatchRow"><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div><span class="swatchName">'+colours[paint][0]+'</span></div>'
+    this.root.querySelectorAll('.carList .row').forEach((b,i)=>{
+      const on=s.carId===i
+      b.classList.toggle('selected',on)
+      const end=b.querySelector('.end')
+      if(end)end.textContent=lineup[i].drivetrain+(on?' ✓':'')
+    })
+    const crumb=this.root.querySelector('.breadcrumb')
+    if(crumb&&crumb.firstChild)crumb.firstChild.textContent=meta.name
   }
   move(step){
     if(this.page==='photo'){
@@ -435,6 +473,11 @@ export class Menu {
       if(groups[index]){
         this.group=index;this.index=0;this.build();app.audio.cue('tap')
       }
+      return
+    }
+    if(name.startsWith('split-')){
+      app.audio.cue('tap')
+      app.split.act(name.slice(6),step)
       return
     }
     if(name.startsWith('party-')){
@@ -530,7 +573,12 @@ export class Menu {
     if(name.startsWith('car-')){
       const id=Number(name.slice(4))
       this.busy=true
-      try{await app.select(id);this.index=id;this.build()}finally{this.busy=false}
+      try{
+        await app.select(id)
+        this.index=id
+        if(this.page==='garage')this.updateGarageInPlace()
+        else this.build()
+      }finally{this.busy=false}
       return
     }
     if(name==='factory'||name==='repaint'||name.startsWith('order-')){
@@ -548,7 +596,10 @@ export class Menu {
     }
     if(name.startsWith('paint-')){
       p.paints[s.carId]=Number(name.slice(6))
-      app.setPaint();this.build();return
+      app.setPaint()
+      if(this.page==='garage')this.updateGarageInPlace()
+      else this.build()
+      return
     }
     if(name.startsWith('site-')){
       const i=Number(name.slice(5))
