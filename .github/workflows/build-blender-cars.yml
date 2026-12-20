@@ -21,15 +21,31 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
 
       - name: Generate 5 new .blend and STR1 .car models
+        id: build
         run: |
-          blender -b --factory-startup --python-exit-code 1 --python art/veloce_cars.py
+          set -o pipefail
+          mkdir -p art/cars
+          blender -b --factory-startup --python-exit-code 1 --python art/veloce_cars.py 2>&1 | tee art/cars/BUILD_ERROR.log
+
+      - name: Publish error log on failure
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f art/cars/BUILD_ERROR.log ]; then
+            tail -n 120 art/cars/BUILD_ERROR.log > art/cars/BUILD_ERROR.tmp && mv art/cars/BUILD_ERROR.tmp art/cars/BUILD_ERROR.log
+            git add -f art/cars/BUILD_ERROR.log
+            git commit -m "Log Blender CI build error [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - name: Verify generated .blend and .car outputs
         run: |
+          rm -f art/cars/BUILD_ERROR.log
           python3 - <<'PY'
           from pathlib import Path
           import struct
@@ -61,6 +77,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f --ignore-unmatch art/cars/BUILD_ERROR.log
           git add art/cars/*.blend art/VeloceFleet.blend public/models/cars/*.car
           if git diff --cached --quiet; then
             echo "No changes to commit."
