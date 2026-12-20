@@ -295,6 +295,7 @@ def add_box(name, center, size, mat_idx, col, mats, rot=(0, 0, 0), bevel=0.0):
     ob.data.materials.append(mats[mat_idx])
     col.objects.link(ob)
     ob.matrix_world = Matrix.Translation(center) @ mathutils.Euler(rot, 'XYZ').to_matrix().to_4x4()
+    # Bake transform into vertices for clean STR1 packet export
     m.transform(ob.matrix_world)
     ob.location = (0, 0, 0)
     ob.rotation_euler = (0, 0, 0)
@@ -346,9 +347,13 @@ def add_tube(name, center, r_outer, r_inner, depth, segments, mat_idx, col, mats
     n = segments
     for i in range(n):
         j = (i + 1) % n
+        # Outer wall (outward normal)
         faces.append((i, n + i, n + j, j))
+        # Inner wall (inward into bore)
         faces.append((2 * n + i, 2 * n + j, 3 * n + j, 3 * n + i))
+        # Front lip
         faces.append((n + i, 3 * n + i, 3 * n + j, n + j))
+        # Back lip
         faces.append((i, j, 2 * n + j, 2 * n + i))
     return add_mesh(name, verts, faces, mat_idx, col, mats, smooth_shade=True)
 
@@ -398,12 +403,12 @@ def arch_lift(y, axle_y, arch_r, base_z):
     if dy >= arch_r:
         return base_z, 0.0
     h = sqrt(max(0.0, arch_r * arch_r - dy * dy))
-    return max(base_z, h * 0.98 + 0.03), (h / arch_r)
+    return max(base_z, h * 1.05 + 0.045), (h / arch_r)
 
 
 def build_body_shell(spec, col, mats, lod):
     ny = 18 if lod else 34
-    nu = 12 if lod else 20
+    nu = 12 if lod else 20  # points per side of cross-section
     ys = [mix(spec['tail'], spec['nose'], i / (ny - 1)) for i in range(ny)]
     arch_rf = spec['wf'] + 0.068
     arch_rr = spec['wr'] + 0.072
@@ -415,6 +420,7 @@ def build_body_shell(spec, col, mats, lod):
         deck = spline(y, spec['deck_z'])
         bot = spline(y, spec['bot_z'])
 
+        # Sculpted wheel arch cutouts + blistered fender flares
         zf, ff = arch_lift(y, spec['axle_f'], arch_rf, bot)
         zr, fr = arch_lift(y, spec['axle_r'], arch_rr, bot)
         arch_z = max(zf, zr)
@@ -422,32 +428,41 @@ def build_body_shell(spec, col, mats, lod):
         taper_end = smooth(0.0, 0.24, min(y - spec['tail'], spec['nose'] - y))
         end_round = 0.72 + 0.28 * taper_end
 
+        # Build symmetric closed cross-section clockwise from bottom center -> right -> deck center -> left
         pts = []
+        # Bottom right floor to rocker / arch lip
         w_bot = w * (0.90 + 0.10 * taper_end)
+        # Side curve parameters
         side_pts = []
         for j in range(nu):
             t = j / (nu - 1)
             if t < 0.22:
+                # Underfloor rising toward sill edge
                 u = t / 0.22
                 x = mix(0.0, w_bot + flare * 0.25, u)
                 z = mix(bot, arch_z, u ** 2.2)
             elif t < 0.68:
+                # Door / fender bulge rising smoothly to beltline
                 u = (t - 0.22) / 0.46
                 bulge = sin(u * pi) * (0.045 + flare * 0.62)
+                # Subtle hypercar side intake waist scallop
                 if spec['style'] == 'hyper' and -0.95 < y < 0.78:
                     bulge -= 0.11 * smooth(-0.95, -0.35, y) * smooth(0.78, 0.15, y) * sin(u * pi)
                 x = mix(w_bot + flare * 0.25, w * (1.0 - spec['tumble'] * 0.35) + flare * 0.35, u) + bulge
                 z = mix(arch_z, belt, smooth(0.0, 1.0, u))
             else:
+                # Shoulder rolling over to hood/rear deck
                 u = (t - 0.68) / 0.32
                 crown_w = w * (1.0 - spec['tumble'] * 0.35) + flare * 0.35
                 x = mix(crown_w, 0.0, u)
+                # Smooth sculpted crown profile (hypercar raised wheel-arch fenders!)
                 dip = 0.0
                 if spec['style'] == 'hyper':
                     dip = -0.17 * smooth(0.05, 0.48, u) * smooth(1.0, 0.55, u) * (ff + fr)
                 z = mix(belt, deck, smooth(0.0, 1.0, u)) + 0.025 * sin(u * pi) * end_round + dip
             side_pts.append((x, y, z))
 
+        # Assemble full loop: right side (bottom->top), then mirrored left side (top->bottom)
         pts.extend(side_pts)
         for p in reversed(side_pts[1:-1]):
             pts.append((-p[0], p[1], p[2]))
@@ -455,6 +470,7 @@ def build_body_shell(spec, col, mats, lod):
 
     loft_rings('00 · Body shell', rings, PAINT, col, mats, cap_ends=True, smooth_shade=True)
 
+    # Dark flat undertray & inner wheel well tubs so gaps never show sky
     add_box('03 · Undertray', (0, (spec['nose'] + spec['tail']) * 0.5, 0.145),
             (spec['hub'] * 1.82, (spec['nose'] - spec['tail']) * 0.90, 0.045), DARK, col, mats)
     for ay, rr in ((spec['axle_f'], arch_rf - 0.025), (spec['axle_r'], arch_rr - 0.025)):
@@ -489,6 +505,7 @@ def build_canopy(spec, col, mats, lod):
     for y in ys:
         u = (y - c['y0']) / (c['y1'] - c['y0'])
         base_z = spline(y, spec['deck_z']) - 0.025
+        # Smooth greenhouse silhouette curve tailored per vehicle class
         if spec['style'] == 'rally':
             arch = sin(clamp(u) * pi) ** 0.42
         elif spec['style'] == 'drift':
@@ -513,6 +530,7 @@ def build_canopy(spec, col, mats, lod):
         ring = side_pts + [(-p[0], p[1], p[2]) for p in reversed(side_pts[1:-1])]
         rings.append(ring)
 
+        # Painted roof cap strip for GT3, Rally, Drift
         if spec['style'] in ('gt3', 'rally', 'drift') and 0.28 < u < 0.72:
             rx = wt * 0.92
             roof_rings.append([(-rx, y, top_z - 0.015), (0.0, y, top_z + 0.016), (rx, y, top_z - 0.015)])
@@ -529,6 +547,7 @@ def build_canopy(spec, col, mats, lod):
             faces.append((a + 1, b + 1, b + 2, a + 2))
         add_mesh('11 · Roof panel', verts, faces, PAINT, col, mats, smooth_shade=True, recalc_normals=False)
 
+    # Side mirrors on sculpted stalks
     my = c['y1'] - 0.32
     mz = spline(my, spec['belt_z']) + 0.06
     for s in (-1, 1):
@@ -537,14 +556,16 @@ def build_canopy(spec, col, mats, lod):
 
 
 def build_open_cockpit(spec, col, mats, lod):
+    # Dark sunken cockpit tub
     add_box('10 · Open cockpit tub', (0, -0.08, 0.62), (1.36, 1.24, 0.28), DARK, col, mats)
+    # Sculpted leather bucket seats
     for s in (-1, 1):
         add_box(f'12 · Seat cushion {s}', (s * 0.36, -0.18, 0.68), (0.42, 0.44, 0.10), DARK, col, mats, bevel=0.025)
         add_box(f'12 · Seat back {s}', (s * 0.36, -0.39, 0.87), (0.40, 0.12, 0.44), DARK, col, mats, rot=(-0.22, 0, 0), bevel=0.025)
+        # Twin sculpted Barchetta headrest aero humps / roll hoops
         hump_rings = []
-        steps = 6 if lod else 10
-        for i in range(steps):
-            u = i / (steps - 1)
+        for i in range(6 if lod else 10):
+            u = i / ((6 if lod else 10) - 1)
             hy = mix(-0.48, -1.62, u)
             hw = 0.24 * (1.0 - 0.55 * u)
             hh = mix(1.03, 0.83, u ** 0.72)
@@ -556,11 +577,14 @@ def build_open_cockpit(spec, col, mats, lod):
                 (s * 0.36 + hw, hy, base_z),
             ])
         loft_rings(f'11 · Headrest aero hump {s}', hump_rings, PAINT, col, mats, cap_ends=True)
+        # Brushed aluminum roll hoop bar
         add_cylinder(f'12 · Roll hoop {s}', (s * 0.36, -0.45, 0.99), 0.026, 0.26, 12, CHROME, col, mats, axis='X')
 
+    # Dashboard cowl & steering wheel
     add_box('12 · Dash cowl', (0, 0.40, 0.76), (1.30, 0.28, 0.18), PIANO, col, mats, bevel=0.03)
     add_tube('12 · Steering wheel', (-0.36, 0.20, 0.79), 0.155, 0.130, 0.032, 16, CARBON, col, mats, axis='Y')
 
+    # Low frameless curved wrap-around speedster windscreen
     nu = 12 if lod else 20
     verts, faces = [], []
     for i in range(nu):
@@ -576,6 +600,7 @@ def build_open_cockpit(spec, col, mats, lod):
         faces.append((a, a + 1, a + 3, a + 2))
     add_mesh('10 · Speedster windscreen', verts, faces, GLASS, col, mats, smooth_shade=True, recalc_normals=False)
 
+    # Classic chrome mirrors
     for s in (-1, 1):
         add_box(f'14 · Mirror {s}', (s * 0.94, 0.38, 0.85), (0.12, 0.09, 0.06), CHROME, col, mats, bevel=0.018)
 
@@ -590,10 +615,13 @@ def build_details(spec, col, mats, lod):
     hw_n = spline(nose - 0.08, spec['half_w'])
     hw_t = spline(tail + 0.08, spec['half_w'])
 
+    # --- Front intake grille & intercooler ---
     add_box('40 · Front intake recess', (0, nose - 0.05, 0.25), (hw_n * 1.48, 0.14, 0.18), DARK, col, mats)
     if st in ('drift', 'rally'):
+        # Visible brushed aluminum intercooler core
         add_box('40 · Intercooler core', (0, nose - 0.03, 0.24), (hw_n * 0.92, 0.08, 0.14), SILVER, col, mats)
 
+    # --- Front splitter & canards ---
     if st in ('gt3', 'hyper', 'drift'):
         sp_w = hw_n * 2.26 if st == 'hyper' else hw_n * 2.15
         sp_z = 0.105 if st == 'hyper' else 0.125
@@ -602,35 +630,43 @@ def build_details(spec, col, mats, lod):
             add_box(f'41 · Splitter endplate {s}', (s * sp_w * 0.5, nose + 0.04, sp_z + 0.055), (0.024, 0.28, 0.12), RED if st != 'hyper' else ACCENT, col, mats)
             add_box(f'41 · Canard {s}', (s * (hw_n + 0.04), nose - 0.28, 0.32), (0.14, 0.26, 0.018), CARBON, col, mats, rot=(0.24, s * -0.22, s * 0.22))
 
+    # --- Side skirts ---
     skirt_z = 0.12 if st == 'hyper' else 0.14
     for s in (-1, 1):
         add_box(f'42 · Side skirt {s}', (s * (spec['hub'] + 0.075), 0.0, skirt_z), (0.14, (spec['axle_f'] - spec['axle_r']) * 0.72, 0.032), CARBON if st != 'spyder' else PIANO, col, mats)
 
+    # --- Headlights (front = +Y in Blender, -Z in Three.js) ---
     for s in (-1, 1):
         hx = s * hw_n * 0.72
         hz = spline(nose - 0.22, spec['belt_z']) - 0.06
         if st == 'drift':
+            # Classic 80s wedge pop-up headlight pods + bumper DRLs
             add_box(f'44 · Popup pod {s}', (hx, nose - 0.26, hz + 0.045), (0.28, 0.24, 0.075), PAINT, col, mats, rot=(0.12, 0, 0), bevel=0.012)
             add_box(f'44 · Popup lamp {s}', (hx, nose - 0.14, hz + 0.042), (0.22, 0.04, 0.05), WHITE, col, mats)
             add_box(f'44 · Corner marker {s}', (hx, nose - 0.02, 0.36), (0.28, 0.06, 0.05), GOLD, col, mats)
         elif st == 'rally':
+            # Boxy twin rally lamps + 4-lamp circular rally pod bar on hood
             add_box(f'44 · Headlamp housing {s}', (hx, nose - 0.04, 0.50), (0.34, 0.09, 0.13), PIANO, col, mats)
             add_box(f'44 · Headlamp beam {s}', (hx, nose + 0.005, 0.50), (0.28, 0.03, 0.095), WHITE, col, mats)
         elif st == 'hyper':
-            add_box(f'44 · Blade headlamp {s}', (s * hw_n * 0.78, nose - 0.32, 0.58), (0.14, 0.48, 0.042), WHITE, col, mats, rot=(0.35, 0, s * -0.15))
+            # Ultra-slim blade LED headlamps tucked cleanly inside sculpted aero fenders
+            add_box(f'44 · Blade headlamp {s}', (s * hw_n * 0.56, nose - 0.34, 0.51), (0.11, 0.36, 0.036), WHITE, col, mats, rot=(0.30, 0, s * -0.14))
         else:
             add_box(f'44 · Headlamp housing {s}', (hx, nose - 0.14, hz + 0.01), (0.32, 0.22, 0.09), DARK, col, mats, rot=(0.24, 0, s * -0.18))
             add_box(f'44 · Headlamp projector {s}', (hx, nose - 0.08, hz + 0.01), (0.26, 0.12, 0.055), WHITE, col, mats, rot=(0.24, 0, s * -0.18))
 
     if st == 'rally':
+        # 4-lamp iconic Group B rally pod bar across the front nose
         add_box('44 · Rally light bar', (0, nose - 0.26, 0.74), (0.86, 0.14, 0.10), CARBON, col, mats, bevel=0.015)
         for i in range(4):
             lx = -0.30 + i * 0.20
             add_cylinder(f'44 · Rally pod shell {i}', (lx, nose - 0.18, 0.75), 0.072, 0.08, 16, PIANO, col, mats, axis='Y')
             add_cylinder(f'44 · Rally pod glass {i}', (lx, nose - 0.135, 0.75), 0.060, 0.02, 16, WHITE, col, mats, axis='Y')
 
+    # --- Taillights & rear light bar (rear = -Y in Blender, +Z in Three.js) ---
     tz = spline(tail + 0.12, spec['belt_z']) - 0.08
     if st in ('hyper', 'gt3', 'spyder'):
+        # Razor full-width LED light blade + stop strip
         add_box('51 · Tail lens bar', (0, tail + 0.01, tz), (hw_t * 1.82, 0.06, 0.065), RUBY, col, mats, bevel=0.012)
         add_box('51 · Tail LED blade', (0, tail - 0.018, tz), (hw_t * 1.72, 0.022, 0.026), LED, col, mats)
         add_box('51 · Brake LED center', (0, tail - 0.022, tz + 0.028), (hw_t * 0.65, 0.018, 0.016), STOP, col, mats)
@@ -640,33 +676,42 @@ def build_details(spec, col, mats, lod):
             add_box(f'51 · Tail glow {s}', (s * hw_t * 0.68, tail - 0.02, tz + 0.02), (0.36, 0.02, 0.045), LED, col, mats)
             add_box(f'51 · Stop glow {s}', (s * hw_t * 0.68, tail - 0.02, tz - 0.03), (0.28, 0.02, 0.035), STOP, col, mats)
 
+    # Rear license plate
     pz = max(0.38, tz - 0.22)
     add_box('20 · Rear plate frame', (0, tail - 0.012, pz), (0.54, 0.018, 0.125), PIANO, col, mats)
     add_box('20 · Rear plate enamel', (0, tail - 0.022, pz), (0.51, 0.010, 0.108), IVORY, col, mats)
     add_box('20 · Euro plate strip', (-0.23, tail - 0.027, pz), (0.048, 0.008, 0.106), BLUE, col, mats)
 
+    # --- Rear Diffuser & Strakes ---
     add_box('53 · Rear diffuser pan', (0, tail + 0.20, 0.19), (hw_t * 1.66, 0.42, 0.14), CARBON, col, mats)
     n_fins = 6 if st == 'hyper' else 4
     for i in range(n_fins):
         fx = mix(-hw_t * 0.68, hw_t * 0.68, i / (n_fins - 1))
         add_box(f'53 · Diffuser fin {i}', (fx, tail + 0.08, 0.20), (0.022, 0.34, 0.20), CARBON, col, mats)
+    # FIA rain light in center of diffuser
     add_box('51 · FIA rain light', (0, tail - 0.02, 0.17), (0.09, 0.02, 0.065), STOP, col, mats)
 
+    # --- Exhaust Pipes ---
     ex_y = tail + 0.02
     if st == 'hyper':
+        # Quad high-mount exhaust cannons
         for sx in (-0.34, -0.18, 0.18, 0.34):
             add_tube(f'54 · Exhaust {sx:.2f}', (sx, ex_y, 0.48), 0.056, 0.042, 0.18, 16, STEEL, col, mats, axis='Y')
     elif st == 'gt3':
+        # Center dual titanium pipes
         for sx in (-0.11, 0.11):
             add_tube(f'54 · Exhaust {sx:.2f}', (sx, ex_y, 0.26), 0.062, 0.046, 0.18, 16, STEEL, col, mats, axis='Y')
     elif st == 'drift':
+        # Big angled JDM cannon on right + secondary tip
         add_tube('54 · Drift cannon', (0.48, ex_y - 0.04, 0.24), 0.072, 0.056, 0.24, 18, CHROME, col, mats, axis='Y')
     else:
         for sx in (-0.52, -0.40, 0.40, 0.52):
             add_tube(f'54 · Quad exhaust {sx:.2f}', (sx, ex_y, 0.25), 0.046, 0.036, 0.16, 14, CHROME, col, mats, axis='Y')
 
+    # --- Car-Specific Iconic Aero & Body Features ---
     if st == 'gt3':
         build_rear_wing(col, mats, y=tail + 0.22, z=1.18, width=1.96, chord=0.34, accent=RED, swan=True, height=0.34)
+        # Hood extractor vents & front fender louvers
         for s in (-1, 1):
             add_box(f'43 · Hood vent {s}', (s * 0.30, 1.32, spline(1.32, spec['deck_z']) + 0.005), (0.28, 0.42, 0.03), DARK, col, mats, rot=(-0.22, 0, 0))
             for k in range(3):
@@ -674,6 +719,7 @@ def build_details(spec, col, mats, lod):
 
     elif st == 'hyper':
         build_rear_wing(col, mats, y=tail + 0.18, z=1.14, width=2.06, chord=0.38, accent=GOLD, swan=True, height=0.42)
+        # LMP central dorsal shark-fin spine connecting canopy to wing
         fin_verts = [
             (-0.022, -0.58, 1.00), (0.022, -0.58, 1.00),
             (-0.022, tail + 0.24, 1.12), (0.022, tail + 0.24, 1.12),
@@ -682,25 +728,33 @@ def build_details(spec, col, mats, lod):
         ]
         fin_faces = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 2, 4, 6), (1, 7, 5, 3), (2, 3, 5, 4), (0, 6, 7, 1)]
         add_mesh('24 · LMP shark fin', fin_verts, fin_faces, CARBON, col, mats, smooth_shade=False)
-        add_box('24 · Airbox scoop', (0, -0.25, 1.13), (0.24, 0.42, 0.14), CARBON, col, mats, bevel=0.03)
+        # Roof scoop snorkel seated flush on canopy
+        add_box('24 · Airbox scoop', (0, -0.22, 1.06), (0.24, 0.42, 0.12), CARBON, col, mats, bevel=0.03)
 
     elif st == 'rally':
-        add_box('24 · Rally roof scoop', (0, 0.16, 1.42), (0.36, 0.48, 0.10), CARBON, col, mats, bevel=0.025)
+        # Roof air intake scoop seated flush on roof panel
+        add_box('24 · Rally roof scoop', (0, 0.12, 1.36), (0.36, 0.48, 0.10), CARBON, col, mats, bevel=0.025)
+        # Twin-plane rally hatch wing
         build_rear_wing(col, mats, y=tail + 0.24, z=1.34, width=1.68, chord=0.28, accent=WHITE, swan=False, height=0.18)
         build_rear_wing(col, mats, y=tail + 0.14, z=1.06, width=1.62, chord=0.22, accent=RED, swan=False, height=0.12)
+        # Rally mud flaps behind all 4 wheels
         for ay in (spec['axle_f'], spec['axle_r']):
             for s in (-1, 1):
                 add_box(f'42 · Mud flap {ay:.1f} {s}', (s * (spec['hub'] + 0.04), ay - 0.34, 0.19), (0.28, 0.018, 0.26), RED, col, mats)
 
     elif st == 'spyder':
+        # Clean integrated ducktail lip
         add_box('24 · Ducktail lip', (0, tail + 0.10, spline(tail + 0.10, spec['deck_z']) + 0.05), (1.58, 0.20, 0.055), PAINT, col, mats, rot=(-0.28, 0, 0), bevel=0.018)
 
     elif st == 'drift':
+        # Tall chassis-mounted drift wing
         build_rear_wing(col, mats, y=tail + 0.05, z=1.24, width=1.92, chord=0.31, accent=WHITE, swan=False, height=0.46)
+        # Rear window louver slats
         for i in range(5):
             ly = -0.96 - i * 0.12
             lz = 1.15 - i * 0.068
             add_box(f'11 · Rear louver {i}', (0, ly, lz), (1.16, 0.10, 0.016), PIANO, col, mats, rot=(0.45, 0, 0))
+        # Hood power bulge vent
         add_box('43 · Turbo hood bulge', (0, 1.18, spline(1.18, spec['deck_z']) + 0.03), (0.58, 0.72, 0.065), CARBON, col, mats, bevel=0.02)
 
 
@@ -723,6 +777,7 @@ def build_wheel(spec, col, mats, lod):
     segs = 20 if lod else 36
     hw = w * 0.5
 
+    # Tyre profile torus
     prof = [
         (-hw * 0.88, rim_r),
         (-hw, rim_r + (r - rim_r) * 0.45),
@@ -738,19 +793,25 @@ def build_wheel(spec, col, mats, lod):
         a = tau * i / segs
         ca, sa = cos(a), sin(a)
         rings.append([(px, pr * ca, pr * sa) for px, pr in prof])
+    # Wrap torus seam cleanly (mod indexing inside rings avoided by repeating first)
     rings.append(rings[0])
-    loft_rings('30 · Tyre casing', rings, TIRE, col, mats, cap_ends=False, smooth_shade=True)
+    # Tyre is a manifold closed torus when seam verts are welded; recalc ensures outward normals
+    ob = loft_rings('30 · Tyre casing', rings, TIRE, col, mats, cap_ends=False, smooth_shade=True)
 
+    # Outer forged alloy rim barrel + dish lip
     add_tube('31 · Rim barrel', (0, 0, 0), rim_r + 0.008, rim_r - 0.024, w * 0.88, segs, spec['wheel_mat'], col, mats, axis='X')
     lip_x = hw * 0.72 if spec['rim_style'] == 'drift_dish5' else hw * 0.76
     add_tube('31 · Outer lip', (lip_x, 0, 0), rim_r + 0.012, rim_r - 0.018, 0.055, segs, CHROME if spec['rim_style'] in ('drift_dish5', 'star5') else spec['wheel_mat'], col, mats, axis='X')
 
+    # Brake rotor disc & hub bell
     add_cylinder('32 · Brake rotor', (hw * 0.14, 0, 0), rim_r * 0.76, 0.032, segs, STEEL, col, mats, axis='X')
     add_cylinder('33 · Rotor bell', (hw * 0.24, 0, 0), rim_r * 0.34, 0.06, 16, ALLOY, col, mats, axis='X')
 
+    # Distinct spoke architectures
     spoke_x = hw * 0.44 if spec['rim_style'] == 'drift_dish5' else hw * 0.68
     st = spec['rim_style']
     if st == 'turbofan':
+        # Solid aero LMP turbofan disc with radial cooling vanes
         add_cylinder('31 · Turbofan cover', (spoke_x + 0.02, 0, 0), rim_r * 0.88, 0.035, segs, CARBON, col, mats, axis='X')
         for i in range(12):
             a = tau * i / 12
@@ -770,11 +831,12 @@ def build_wheel(spec, col, mats, lod):
         for i in range(5):
             a = tau * i / 5
             add_box(f'31 · Star spoke {i}', (spoke_x, (rim_r * 0.48) * cos(a), (rim_r * 0.48) * sin(a)), (0.036, rim_r * 0.88, 0.056), spec['wheel_mat'], col, mats, rot=(a, 0, 0))
-    else:
+    else:  # drift_dish5
         for i in range(5):
             a = tau * i / 5
             add_box(f'31 · Drift spoke {i}', (spoke_x, (rim_r * 0.46) * cos(a), (rim_r * 0.46) * sin(a)), (0.038, rim_r * 0.84, 0.068), spec['wheel_mat'], col, mats, rot=(a, 0, 0))
 
+    # Center-lock nut
     add_cylinder('34 · Center lock', (spoke_x + 0.035, 0, 0), 0.052, 0.045, 12, spec['caliper_mat'], col, mats, axis='X')
 
 
@@ -783,7 +845,8 @@ def build_wheel(spec, col, mats, lod):
 # ---------------------------------------------------------------------------
 def bake_ao(pos, norm, idx, material, lod):
     if SKIP_AO or lod:
-        z = pos[:, 1]
+        # Fast analytical vertical ground contact occlusion
+        z = pos[:, 1]  # Y is up in Three.js export space
         ao = np.clip(0.46 + 0.56 * np.clip(z / 0.85, 0.0, 1.0), 0.42, 1.0)
         ao = np.where(material == DARK, ao * 0.72, ao)
         return np.rint(ao * 255).astype(np.uint8)
@@ -855,6 +918,7 @@ def export_group(group, mats, lod):
     v[:, 2] *= -1.0
     v[:, 5] *= -1.0
 
+    # Clamp safely into int16 quantized grid (max +/-2.73 m at 12000 units/m)
     packed = np.zeros((len(v), 8), dtype='<i2')
     packed[:, :3] = np.clip(np.round(v[:, :3] * 12000.0), -32767, 32767)
     packed[:, 3:6] = np.clip(np.round(v[:, 3:6] * 32000.0), -32767, 32767)
