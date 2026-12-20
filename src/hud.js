@@ -63,11 +63,10 @@ export class HUD{
       </div>
       <div class="boostVignette" id="boostFx" aria-hidden="true"></div>
       <div class="speedLines" id="speedLines" aria-hidden="true"></div>
-      <div id="splitHud" hidden>
-        <i class="splitDivider" aria-hidden="true"></i>
+      <div id="partyCompare" hidden>
         <div class="compareBar">
           <div class="cmpSide p1">
-            <span class="cmpTag">P1</span>
+            <span class="cmpTag">P1 · LEFT</span>
             <div class="cmpInfo"><b id="spP1Name">Player 1</b><div class="cmpNitro"><i id="spP1Nitro"></i></div></div>
             <strong id="spP1Spd">0</strong>
             <span class="cmpDelta" id="spP1Gap">EVEN</span>
@@ -81,20 +80,8 @@ export class HUD{
             <span class="cmpDelta" id="spP2Gap">EVEN</span>
             <strong id="spP2Spd">0</strong>
             <div class="cmpInfo"><b id="spP2Name">Player 2</b><div class="cmpNitro"><i id="spP2Nitro"></i></div></div>
-            <span class="cmpTag">P2</span>
+            <span class="cmpTag">P2 · RIGHT</span>
           </div>
-        </div>
-        <div class="splitDial p1">
-          <span class="sdGear" id="spD1Gear">1</span>
-          <strong id="spD1Spd">0</strong>
-          <small id="spD1Unit">MPH</small>
-          <div class="sdBar"><i id="spD1Bar"></i></div>
-        </div>
-        <div class="splitDial p2">
-          <span class="sdGear" id="spD2Gear">1</span>
-          <strong id="spD2Spd">0</strong>
-          <small id="spD2Unit">MPH</small>
-          <div class="sdBar"><i id="spD2Bar"></i></div>
         </div>
       </div>
       <div id="nameTags" aria-hidden="true"></div>
@@ -110,7 +97,6 @@ export class HUD{
         <div class="assists"><span id="abs">ABS</span><span id="driveMode">Tour</span><span id="tcs">TCS</span></div>
       </div>
       <div class="quickPartyBar" id="quickPartyBar" hidden>
-        <button data-do="splitToggle" id="splitToggleBtn" hidden aria-label="Toggle side-by-side split view">SPLIT / FULL</button>
         <button data-do="party" id="partyOpenBtn" aria-label="Open party menu">`+icon('duo',16)+` <span id="partyBadge">Party</span></button>
       </div>
       <strong id="duoCount" hidden aria-live="polite"></strong>
@@ -168,23 +154,22 @@ export class HUD{
     el.className='active'
     el.innerHTML='<div class="skHead"><b>'+snap.score.toLocaleString()+'</b><span>×'+snap.mult+'</span></div><small>'+snap.tags.join(' · ')+'</small><i style="transform:scaleX('+snap.ratio.toFixed(2)+')"></i>'
   }
-  updatePartyBadge(textVal,hasSplit=false){
-    const bar=$('quickPartyBar'),b=$('partyBadge'),pb=$('partyOpenBtn'),st=$('splitToggleBtn')
+  updatePartyBadge(textVal){
+    const bar=$('quickPartyBar'),b=$('partyBadge'),pb=$('partyOpenBtn')
     if(!bar)return
-    bar.hidden=!textVal&&!hasSplit
+    bar.hidden=!textVal
     if(pb)pb.hidden=!textVal
     if(b&&textVal)text(b,textVal)
-    if(st)st.hidden=!hasSplit
   }
-  updateSplit(info,imperial=true){
-    const el=$('splitHud')
+  updatePartyCompare(info,imperial=true){
+    const el=$('partyCompare')
     if(!el||!info?.active)return
     el.hidden=false
-    this.root.classList.add('splitActive')
-    const mult=imperial?.621371:1,unit=imperial?'MPH':'KM/H'
+    this.root.classList.add('partyCompareOn')
+    const mult=imperial?.621371:1
     const s1=Math.round(info.p1.speed*mult),s2=Math.round(info.p2.speed*mult)
-    text($('spP1Name'),info.p1.carName||info.p1.name||'P1')
-    text($('spP2Name'),info.p2.carName||info.p2.name||'P2')
+    text($('spP1Name'),info.p1.name+' · '+info.p1.carName)
+    text($('spP2Name'),info.p2.name+' · '+info.p2.carName)
     text($('spP1Spd'),String(s1))
     text($('spP2Spd'),String(s2))
     $('spP1Nitro').style.transform='scaleX('+info.p1.nitro.toFixed(3)+')'
@@ -198,19 +183,11 @@ export class HUD{
     text($('spTime'),timeStr(info.time||0).slice(0,7))
     $('spDot1').style.left=(info.p1.prog*100).toFixed(2)+'%'
     $('spDot2').style.left=(info.p2.prog*100).toFixed(2)+'%'
-    text($('spD1Spd'),String(s1));text($('spD2Spd'),String(s2))
-    text($('spD1Unit'),unit);text($('spD2Unit'),unit)
-    text($('spD1Gear'),info.p1.gear<0?'R':String(info.p1.gear||1))
-    text($('spD2Gear'),info.p2.gear<0?'R':String(info.p2.gear||1))
-    $('spD1Bar').style.transform='scaleX('+info.p1.nitro.toFixed(3)+')'
-    $('spD2Bar').style.transform='scaleX('+info.p2.nitro.toFixed(3)+')'
-    $('spD1Bar').classList.toggle('active',!!info.p1.boosting)
-    $('spD2Bar').classList.toggle('active',!!info.p2.boosting)
   }
-  hideSplit(){
-    const el=$('splitHud')
+  hidePartyCompare(){
+    const el=$('partyCompare')
     if(el&&!el.hidden)el.hidden=true
-    this.root.classList.remove('splitActive')
+    this.root.classList.remove('partyCompareOn')
   }
   updateNameTags(cars,camera,width,height){
     const box=$('nameTags')

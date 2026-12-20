@@ -4,6 +4,7 @@ import { extendedLineup, extendedSetup, modelIdOf, carRatings, PI_CLASSES } from
 import { MAPS, mapById, mapLength } from '../src/maps.js'
 import { resetTurbo, stepTurbo, grantTurbo, turboThrustMultiplier, turboTopBonusMs } from '../src/turbo.js'
 import { Drive } from '../src/drive.js'
+import { getPartyComparison } from '../src/split.js'
 
 test('Veloce garage has 8 distinct Forza-class cars with unique mesh & Blender paths', () => {
   assert.equal(extendedLineup.length, 8)
@@ -68,4 +69,28 @@ test('All 8 cars drive cleanly through Drive physics without NaN or bounds error
     assert.ok(Number.isFinite(s.d) && s.d > 0)
     assert.ok(Number.isFinite(s.turbo))
   }
+})
+
+test('Party side-by-side comparison pairs P1 Host left and P2 Guest right with gap tracking', () => {
+  const host = { id: 'h1', name: 'Alex', isHost: true, carId: 3 }
+  const guest = { id: 'g1', name: 'Maya', isHost: false, carId: 4 }
+  const mockApp = {
+    state: { carId: 3, d: 120, l: -1.45, kmh: 180, turbo: 80, turboCap: 100, boosting: true, timing: 4.2 },
+    prefs: { paints: { 3: 0, 4: 1 }, designs: {} },
+    party: {
+      inSession: true,
+      settings: { mapId: MAPS[0].id },
+      net: {
+        selfId: 'h1',
+        members: new Map([['h1', host], ['g1', guest]])
+      },
+      remoteCars: new Map([['g1', { active: true, carId: 4, d: 112, l: 1.45, speed: 46, turboPct: 0.9, boostLevel: 0 }]])
+    }
+  }
+  const cmp = getPartyComparison(mockApp)
+  assert.equal(cmp.active, true)
+  assert.equal(cmp.p1.name, 'Alex')
+  assert.equal(cmp.p2.name, 'Maya')
+  assert.equal(cmp.leader, 1)
+  assert.equal(cmp.gapM, 8)
 })
