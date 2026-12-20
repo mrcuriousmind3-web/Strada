@@ -23,7 +23,7 @@ import {MAPS,mapById} from './maps.js'
 import {SkillBook} from './skills.js'
 import {grantTurbo} from './turbo.js'
 import {Party} from './party.js'
-import {SplitRace,getPartyComparison} from './split.js'
+import {getPartyComparison} from './split.js'
 
 const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
@@ -84,8 +84,6 @@ export class Strada {
     this.duo=new Duo(this,staging)
     this.skills=new SkillBook(staging)
     this.party=new Party(this,staging)
-    this.split=new SplitRace(this)
-    this.splitView=true
     this.activeMap=mapById(this.prefs.mapId)
     this.state.courseStart=this.activeMap.start
     this.state.courseEnd=this.activeMap.end
@@ -191,7 +189,6 @@ export class Strada {
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
   restart(distance=0,mode=this.state.mode){
-    if(this.split?.active&&mode==='drive'&&distance===0){this.split.start();return}
     const map=this.activeMap||MAPS[0]
     this.state.difficulty=this.prefs.difficulty
     this.state.courseStart=map.start
@@ -289,7 +286,7 @@ export class Strada {
     s.manual=p.gearbox===1
     if(!s.manual)s.request=0
     if(!s.competing)s.difficulty=p.difficulty
-    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair
+    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair&&!(this.party?.inSession&&this.party.settings.mode==='race')
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
@@ -386,11 +383,6 @@ export class Strada {
       this.audio.cue('confirm')
       this.menu.show('party')
     }
-    if(name==='splitToggle'){
-      this.splitView=!this.splitView
-      this.hud.toast(this.splitView?'Side-by-side split view ON':'Single full-screen view ON',1.5)
-      this.game.force=true
-    }
     this.invalidate()
   }
   event(type,data){
@@ -474,9 +466,9 @@ export class Strada {
     const input=this.input.read()
     if(s.pair)this.duo.tickGate()
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
-    const parked=!s.pair&&!this.party?.inSession&&!this.split?.active&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
+    const parked=!s.pair&&!this.party?.inSession&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
-    const still=!!this.menu.page||parked||this.duo.locked||this.party?.locked||this.split?.locked
+    const still=!!this.menu.page||parked||this.duo.locked
     if(this.still!==still){
       this.still=still
       this.dirty=true
@@ -484,15 +476,14 @@ export class Strada {
       this.resetStats()
       this.quality()
     }
-    const splitInfo=this.splitView&&!this.menu.page?(this.split?.active?this.split.getComparison():getPartyComparison(this)):null
+    const partyCmp=!this.menu.page?getPartyComparison(this):null
     if(!still){
       this.step+=clamp(seconds,0,.1)
       while(this.step>=TICK&&!s.finished){
         const budget=TICK/impactRate(s)
         if(this.step<budget)break
         this.step-=budget
-        if(!this.split?.locked)s.tick(input)
-        this.split?.step(input,this.input.values2,TICK)
+        if(!this.party?.locked)s.tick(input)
         this.skills?.tick(s,TICK)
         this.party?.tick(s,TICK)
         this.input.feedback.sample(s,TICK)
@@ -502,7 +493,7 @@ export class Strada {
       this.journey.checkpoint(s)
       this.input.feedback.flush(now)
       if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)
-      const active=!!s.pair||this.party?.inSession||this.split?.active||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
+      const active=!!s.pair||this.party?.inSession||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)
@@ -511,18 +502,19 @@ export class Strada {
       if(!this.hud.root.hidden){
         if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
         this.hud.updateSkill(this.skills?.snapshot())
-        this.hud.updatePartyBadge(this.party?.statusText(),!!(this.split?.active||getPartyComparison(this)))
-        if(splitInfo)this.hud.updateSplit(splitInfo,this.prefs.imperial)
-        else this.hud.hideSplit?.()
-        this.hud.updateNameTags(splitInfo?null:s.nearby,g.camera,g.canvas.clientWidth,g.canvas.clientHeight)
+        this.hud.updatePartyBadge(this.party?.statusText())
+        if(partyCmp)this.hud.updatePartyCompare(partyCmp,this.prefs.imperial)
+        else this.hud.hidePartyCompare?.()
+        this.hud.updateNameTags(s.nearby,g.camera,g.canvas.clientWidth,g.canvas.clientHeight)
         this.hud.update(s,now,this.fps)
       }
     }else{
       if(!this.menu.page&&this.dirty){
         this.audio.update(s)
         if(!this.hud.root.hidden){
-          if(splitInfo)this.hud.updateSplit(splitInfo,this.prefs.imperial)
-          else this.hud.hideSplit?.()
+          this.hud.updatePartyBadge(this.party?.statusText())
+          if(partyCmp)this.hud.updatePartyCompare(partyCmp,this.prefs.imperial)
+          else this.hud.hidePartyCompare?.()
           this.hud.update(s,now,0)
         }
       }
@@ -537,7 +529,7 @@ export class Strada {
     this.dirty=false
     this.samples=1
     const measure=!still&&this.prefs.dynamic&&this.workTimer.begin()
-    try{g.draw(s,s.time,this.menu.page?this.menu.orbit:null,still,splitInfo)}
+    try{g.draw(s,s.time,this.menu.page?this.menu.orbit:null,still)}
     finally{if(measure)this.workTimer.end()}
   }
 }
