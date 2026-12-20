@@ -183,7 +183,7 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={split:'2P Side-by-Side',splitFinish:'Race Result',party:'Multiplayer Party',maps:'Festival Maps',lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={party:'Multiplayer Party',maps:'Festival Maps',lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=lineup[s.carId]
     const mark=this.app.journey.option(s)
@@ -198,7 +198,6 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body=profChip+'<nav>'+row('resume','Resume','resume')+
-        row('split','2P Side-by-Side','duo','SPLIT')+
         row('party','Multiplayer Party','duo',this.app.party?.active?this.app.party.memberCount+'/8':'LIVE')+
         row('maps','Festival Maps','road',MAPS.length+' maps')+
         (event&&s.started?'':row('garage','Garage','car',lineup.length+' cars'))+
@@ -218,14 +217,6 @@ export class Menu {
         if(!event)shortcuts.unshift(['pilotDrive',s.autopilot?'Stop cruise':'Cruise','V'])
         footer=hints(...shortcuts)
       }
-    }
-    if(this.page==='split'){
-      body=this.app.split.markup(adjust)
-      footer=hints(['back','Back','Esc'])
-    }
-    if(this.page==='splitFinish'){
-      body=this.app.split.finishMarkup()
-      footer=hints(['back','Pause','Esc'])
     }
     if(this.page==='party'){
       body=this.app.party.markup(adjust)
@@ -349,8 +340,9 @@ export class Menu {
     }else if(this.page==='finish'){
       const rew=this.app.lastReward
       const rewRow=rew?[['Reward','+'+rew.xp.toLocaleString()+' XP · +'+rew.cr.toLocaleString()+' CR']]:[]
+      const standings=this.app.party?.inSession?this.app.party.getStandings().map((m,i)=>[`#${i+1} ${m.name}`,m.finished?timeStr(m.finishTime):km((m.d-(this.app.state.courseStart??0))/1000)]):[]
       body='<div class="stack"><div class="kicker">'+(this.app.activeMap?.name||'Passo Sera')+' &nbsp; / &nbsp; '+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+finishName+'</div>'+
-        stats([['Distance',km(((s.courseEnd??LENGTH)-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)],...rewRow])+
+        stats([...standings,['Distance',km(((s.courseEnd??LENGTH)-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)],...rewRow])+
         row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('maps','Festival Maps','road')+row('photo','Photo mode','photo')+'</div>'
       footer=hints(['select','Select','Enter'])
     }
@@ -473,11 +465,6 @@ export class Menu {
       if(groups[index]){
         this.group=index;this.index=0;this.build();app.audio.cue('tap')
       }
-      return
-    }
-    if(name.startsWith('split-')){
-      app.audio.cue('tap')
-      app.split.act(name.slice(6),step)
       return
     }
     if(name.startsWith('party-')){
