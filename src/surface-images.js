@@ -30,7 +30,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,16))
 export class SurfaceImages {
   constructor(touch,index,maxSide,redraw,source=new T.ImageLoader()){
     this.touch=touch
-    this.small=touch&&index<=1
+    this.small=index===1||(touch&&index<=1)
     this.maxSide=maxSide||8192
     this.redraw=redraw
     this.source=source
@@ -62,7 +62,7 @@ export class SurfaceImages {
     return texture
   }
   select(index){
-    const small=this.touch&&index<=1
+    const small=index===1||(this.touch&&index<=1)
     if(small===this.small)return
     this.small=small
     // Scrubbing through presets must not enqueue full texture sets.

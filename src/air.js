@@ -79,11 +79,16 @@ export const airPass=/*glsl*/`
     vec3 ray=viewRay*(.5*len);
     // The scattering integral must follow the same two light maps as
     // the road. Changing the light projection instantly left a flash in
-    // the sky every 20 metres. The two sets of taps now share one budget.
-    int probes=airQuality<.69?10:airQuality<.84?14:airQuality<.93?18:22;
+    // the sky every 20 metres. On lightweight GPUs keep a 6-tap single-atlas ray.
+    int probes=airQuality<.57?6:airQuality<.69?10:airQuality<.84?14:airQuality<.93?18:22;
     float weight=shadeHistory;
     float sum;
-    if(weight<=.001){
+    if(airQuality<.57){
+      bool useLast=weight>=.5;
+      sum=useLast
+        ?lightPath(shadeLast,viewToPreviousLight,ray,seed,6)
+        :lightPath(shadeDepth,viewToLight,ray,seed,6);
+    }else if(weight<=.001){
       sum=lightPath(shadeDepth,viewToLight,ray,seed,probes);
     }else if(weight>=.999){
       sum=lightPath(shadeLast,viewToPreviousLight,ray,seed,probes);
@@ -146,6 +151,10 @@ export const applyAir=/*glsl*/`
     return vec3(m.xy,1.)*weight;
   }
   vec2 nearby(vec2 uv,float depth){
+    if(airQuality<.57){
+      vec3 one=airTap(uv,depth);
+      return one.xy/(.057+one.z);
+    }
     vec2 tap=airPixel*.698;
     vec3 samples=airTap(uv,depth)*1.324;
     if(airQuality<.69){

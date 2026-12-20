@@ -130,7 +130,7 @@ const resolve=/*glsl*/`
     else if(raw.a<.95)history*=.39;
     vec2 old=.5+prev.xy/max(.00001,prev.w)*.5;
     vec4 then=texture2D(accumulated,old);
-    if(raw.a<.39&&history>.0){
+    if(airQuality>.57&&raw.a<.39&&history>.0){
       then.rgb=mix(then.rgb,lacquerHistory(old),.833);
     }
     if(infinite){
@@ -141,7 +141,7 @@ const resolve=/*glsl*/`
     float near=encodeDepth(prev.z/max(.00001,prev.w)*.5+.5);
     float diff=abs(near-then.a);
     history*=1.-smoothstep(.006+near*.018,.028+near*.075,diff);
-    history*=sat(min(min(old.x,1.-old.x),min(old.y,1.-old.y))*93.);
+    history*=sat(min(min(old.x,1.-old.x),min(1.-old.y,old.y))*93.);
     vec3 center=mix((boxMin+boxMax)*.5,avg*.692+C*.308,.244);
     vec3 halfRange=(boxMax-boxMin)*.517+.007;
     vec3 from=then.rgb-center;
@@ -150,7 +150,7 @@ const resolve=/*glsl*/`
     vec3 prevRGB=center+from/max(1.,peak);
     history*=1.-.41*smoothstep(1.31,5.,peak);
     vec3 base=C;
-    if(contrast>.056&&(airQuality>.72||contrast>.125)){
+    if(airQuality>.57&&contrast>.056&&(airQuality>.72||contrast>.125)){
       vec3 NW=texture2D(mainColor,uv0+v-h).rgb;
       vec3 NE=texture2D(mainColor,uv0+v+h).rgb;
       vec3 SW=texture2D(mainColor,uv0-v-h).rgb;
@@ -203,7 +203,7 @@ const scatter=/*glsl*/`
     float distance2=dot(ray*vec2(aspect,1.),ray*vec2(aspect,1.));
     if(lightUV.z>.3&&distance2<1.6){
       float t0=noise(gl_FragCoord.xy)-.5;
-      int steps=airQuality<.746?10:airQuality<.87?14:18;
+      int steps=airQuality<.57?6:airQuality<.746?9:airQuality<.87?13:16;
       float stride=18./float(steps);
       vec2 stepRay=ray/float(steps);
       vec2 sampleAt=uv+stepRay*(.63+t0);
@@ -234,7 +234,7 @@ const final=/*glsl*/`
       if(q.w>.001)flow=(q.xy/q.w*.5+.5+jitter.zw-uv)*shutter;
     }
     float pixels=length(flow/px);
-    if(pixels>1.3){
+    if(pixels>1.3&&airQuality>.57){
       float span=min(1.,.027/max(.00001,length(flow)));
       vec2 d=flow*.217*span;
       vec2 base=uv+d*(noise(gl_FragCoord.xy)-.5)*.623;
@@ -246,7 +246,7 @@ const final=/*glsl*/`
       vec4 w=1.-smoothstep(vec4(.024),vec4(.068),delta);
       vec3 blurred=(a.rgb*w.x+b.rgb*w.y+f.rgb*w.z+g.rgb*w.w+c)/(1.+dot(w,vec4(1.)));
       c=mix(c,blurred,.921*smoothstep(1.3,4.,pixels));
-    }else{
+    }else if(airQuality>.57){
       vec3 a=texture2D(accumulated,uv+displayPixel*vec2(1.,0.)).rgb+texture2D(accumulated,uv-displayPixel*vec2(1.,0.)).rgb;
       vec3 b=texture2D(accumulated,uv+displayPixel*vec2(0.,1.)).rgb+texture2D(accumulated,uv-displayPixel*vec2(0.,1.)).rgb;
       c+=clamp(c-(a+b)*.25,vec3(-.129),vec3(.164))*(.335+.096*carry+.123*(1.-airQuality)+.81*(1.-displayPixel.y/px.y));
@@ -338,12 +338,12 @@ export class Optics{
     })
   }
   resize(w,h,quality=1,outW=w,outH=h){
-    const scale=quality>1.2?1.54:quality>1.05?1.94:quality>=.96?2.45:quality>=.75?2.95:3.47
+    const scale=quality>1.2?1.54:quality>1.05?1.94:quality>=.96?2.45:quality>=.75?2.95:quality>=.60?3.47:4.2
     const aw=Math.max(2,Math.ceil(w/scale)),ah=Math.max(2,Math.ceil(h/scale))
     this.u.airQuality.value=quality
     this.u.airPixel.value.set(1/aw,1/ah)
     this.localAir.setSize(aw,ah);this.previousAir.setSize(aw,ah)
-    const stride=quality>1.2?2.85:quality>1.05?3.46:4
+    const stride=quality>1.2?2.85:quality>1.05?3.46:quality>=.60?4:5
     const sw=Math.max(2,Math.ceil(w/stride)),sh=Math.max(2,Math.ceil(h/stride))
     this.u.px.value.set(1/w,1/h)
     this.u.displayPixel.value.set(1/outW,1/outH)

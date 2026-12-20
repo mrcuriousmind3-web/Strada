@@ -1,6 +1,6 @@
 // Pacing gates presentation only. The physics accumulator, controls and
 // haptic events continue to run on every available animation callback.
-export const frameRates=[60,30,0]
+export const frameRates=[120,60,30,0]
 export class FramePacer {
   reset(){
     this.next=0
@@ -38,8 +38,8 @@ export function resolutionDelta(window,target=60){
   if(window.seconds<.59)return 0
   const factor=60/(target||60)
   const speed=window.steady/window.seconds*factor
-  if(speed<38)return -.135
-  if(speed<52&&window.lag>window.steady*.14)return -.071
+  if(speed<44)return -.15
+  if(speed<55&&(window.lag>window.steady*.10||speed<51))return -.08
   if(speed>58&&window.fast>window.steady*.94)return .044
   return 0
 }

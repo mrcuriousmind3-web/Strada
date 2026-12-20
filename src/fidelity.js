@@ -8,8 +8,8 @@ function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,fo
 }
 export const profiles=Object.freeze([
   //             size   pixel cap  road  cube air   sun   near    road rear wood 3D  forks rock plant
-  preset('Auto',   0,    2100000, 0,     256,0,    0,     .87,    930,467, 734, 57,17.5,174,  1.07),
-  preset('Low',    .74,  1630000, .344,  192,.72,  1280,  .68,    774,467, 568, 43,13.2,127,   .81),
+  preset('Auto',   0,    1200000, 0,     160,0,    0,     .54,    690,360, 490, 38,11.4,108,   .72),
+  preset('Low',    .74,   960000, .20,   128,.50,  1024,  .46,    660,360, 460, 34,10.2,100,   .64),
   preset('Medium', .935, 2350000, .487,  256,.935, 1792,  .935,   935,467, 754, 64,18.3,188,  1.16),
   // High preserves the old Ultra resolution and reflection budget.
   preset('High',   1,    4020000, .64,   320,1,    2304,  1.,    1088,549, 924, 81,23.5,226,  1.37),
@@ -49,10 +49,11 @@ export function screenScale(width,height,dpr,scale,maxPixels){
 // sub-HD. Changes are amortized at the next complete shadow publication.
 export function effectPlan(view,scale,adaptive,exportPixels=0){
   const driven=adaptive&&!exportPixels
+  const auto=view.shadow===0
   const air=view.air||scale
-  const detail=driven?Math.min(air,.545+scale*.471):air
-  const atlas=driven&&scale<.88?Math.min(view.shadow,scale<.673?2560:3072):view.shadow
-  const paint=driven&&scale<.896?Math.min(view.probe,scale<.673?224:288):view.probe
+  const detail=driven?(auto&&scale<.68?.48:Math.min(air,.545+scale*.471)):air
+  const atlas=driven&&scale<.88?(auto&&scale<.68?1024:Math.min(view.shadow,scale<.673?2560:3072)):view.shadow
+  const paint=driven&&scale<.896?(auto&&scale<.68?128:Math.min(view.probe,scale<.673?224:288)):view.probe
   return {detail,atlas,paint}
 }
 

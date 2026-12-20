@@ -44,7 +44,7 @@ function settings(){
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,colorblind:2,textScale:2,layout:1,difficulty:1,sky:3,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,colorblind:2,textScale:2,layout:1,difficulty:1,sky:3,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:frameRates.length-1,rival:2,track:tracks.length-1}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
@@ -93,7 +93,7 @@ export class Strada {
     this.reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
     this.still=true;this.samples=0;this.saving=false
     this.step=0
-    this.last=0;this.lastDraw=0;this.autoScale=.88;this.cooldown=0
+    this.last=0;this.lastDraw=0;this.autoScale=.74;this.cooldown=0
     this.resetStats()
     this.frame=this.frame.bind(this)
     this.dirty=true
@@ -247,7 +247,8 @@ export class Strada {
   }
   quality(){
     const g=this.game,q=this.prefs.quality
-    const rate=frameRates[this.prefs.frameLimit]||60
+    const rawRate=frameRates[this.prefs.frameLimit]||60
+    const rate=rawRate>75?75:rawRate
     if(!this.plan||q!==this.plan.profile||rate!==this.plan.rate){
       g.images?.select(q)
       this.plan=resolutionPlan(profiles[q],g.canvas.clientWidth,g.canvas.clientHeight,devicePixelRatio,rate)
@@ -431,7 +432,8 @@ export class Strada {
   }
   measure(now,dt){
     const f=this.stats
-    const target=frameRates[this.prefs.frameLimit]||60
+    const rawTarget=frameRates[this.prefs.frameLimit]||60
+    const target=rawTarget>75?75:rawTarget
     if(!f.start){f.start=now;return}
     f.count++
     // Include every interval in displayed FPS. Use only normal frame
@@ -447,7 +449,7 @@ export class Strada {
     if(this.prefs.dynamic&&now>this.cooldown&&f.seconds>.59){
       const next=nextScale(this.autoScale,this.plan,f,target,this.workTimer.cost())
       if(next!==this.autoScale){
-        this.cooldown=now+(next>this.autoScale?3390:1060)
+        this.cooldown=now+(next>this.autoScale?3390:600)
         this.autoScale=next
         this.quality()
       }

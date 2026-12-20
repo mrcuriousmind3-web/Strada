@@ -273,15 +273,18 @@ export class Renderer {
     this.force=true
   }
   setFidelity(view,scale,mirrorScale,adaptive=false){
+    const autoDrop=view===profiles[0]&&adaptive
+    const targetDensity=autoDrop?(scale<.52?.38:scale<.68?.46:view.density):view.density
+    const targetSight=autoDrop&&scale<.60?Math.round(view.sight*.76):view.sight
     if(view!==this.view){
       this.view=view
       this.nature.view=view
-      this.nature.density=view.density
-      this.u.sight.value=view.sight
       this.landscape.configure(view)
       this.index=undefined
       this.force=true
     }
+    this.nature.density=targetDensity
+    this.u.sight.value=targetSight
     if(!adaptive&&this.adaptive&&this.sunCache.resolution!==view.shadow)this.force=true
     this.adaptive=adaptive
     const {paint:size,atlas}=effectPlan(view,scale,adaptive)
@@ -303,7 +306,8 @@ export class Renderer {
     this.camera.aspect=ratio
     this.camera.updateProjectionMatrix()
     const reconstruct=this.reconstruct!==false&&this.adaptive&&this.view!==profiles[1]&&!exportPixels
-    const [outW,outH]=outputExtent(w,h,this.width,this.height,devicePixelRatio,reconstruct)
+    const outCap=(this.view===profiles[1]||(this.adaptive&&this.scale<.72))?580000:1190000
+    const [outW,outH]=outputExtent(w,h,this.width,this.height,devicePixelRatio,reconstruct,outCap)
     if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW,outH,false)
     this.mainTarget.setSize(w,h)
     const {detail:density}=effectPlan(this.view,this.scale,this.adaptive,exportPixels)
@@ -518,7 +522,8 @@ export class Renderer {
     this.sky.visible=false
     u.clock.value=plan.phase
     this.r.setRenderTarget(this.shadowTex)
-    this.visible(plan.anchor,77,162)
+    const liteShadow=this.view===profiles[1]||(this.adaptive&&this.scale<.70)
+    this.visible(plan.anchor,liteShadow?42:77,liteShadow?128:162)
     c.layers.set(0)
     this.r.render(this.scene,c)
     c.layers.set(3)
@@ -626,14 +631,23 @@ export class Renderer {
     this.tunnels.update(d,this.view,around)
     this.nature.populate(d,this.force,around,this.cockpit.root.visible,this.camera)
     this.soil.update(this.landscape,d)
-    this.ivy.update(this.nature,d,around)
-    this.sprigs.update(this.nature,around,this.force)
-    this.understory.update(this.nature,around,this.force,this.camera)
+    const lush=this.view!==profiles[1]&&!(this.adaptive&&this.scale<.64)
+    this.ivy.root.visible=this.sprigs.root.visible=lush
+    if(lush){
+      this.ivy.update(this.nature,d,around)
+      this.sprigs.update(this.nature,around,this.force)
+    }
+    const showUnder=!(this.adaptive&&this.scale<.46)
+    this.understory.root.visible=showUnder
+    if(showUnder)this.understory.update(this.nature,around,this.force,this.camera)
     this.riva.update(this.nature,around,this.force,this.camera)
     const request=this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force,still||!!orbit)
     this.sunCache.advance(this.u,d,this.u.clock.value,!!request)
     if(request)this.shadow(request)
-    this.basin.update(this.r,this.camera,this.force||this.prevView!==this.camIndex,!!orbit,this.view)
+    const lite=this.view===profiles[1]||(this.adaptive&&this.scale<.72)
+    if(this.force||!lite||(this.frame%3===0)){
+      this.basin.update(this.r,this.camera,this.force||this.prevView!==this.camIndex,!!orbit,this.view)
+    }
     // Puddles keep their world-space projection between refreshes.
     // Always refresh on cuts and every time the viewpoint changes abruptly.
     const reframe=this.force||this.prevView!==this.camIndex||!!orbit!==this.hadOrbit||
@@ -643,11 +657,13 @@ export class Renderer {
     const schedule=reflectionSchedule(this.frame,skip,moving,!!request,
       Math.abs(this.mirrorMark-d),Math.abs(s.yaw-this.mirrorYaw),Math.abs(this.probeMark-d),
       this.frame-this.roadFrame,this.frame-this.paintFrame)
-    if(this.force||schedule&2){
+    const cubeDue=!lite?!!(schedule&2):(!request&&(this.frame-this.paintFrame>=3)&&Math.abs(this.probeMark-d)>1.2)||Math.abs(this.probeMark-d)>22
+    if(this.force||cubeDue){
       this.reflections(d)
       this.paintFrame=this.frame
     }
-    if(reframe||(schedule&1)&&this.u.damp.value>.001){
+    const roadDue=!lite?!!(schedule&1):((this.frame-this.roadFrame>=4)&&Math.abs(this.mirrorMark-d)>4.2)
+    if(reframe||roadDue&&this.u.damp.value>.001){
       this.roadFrame=this.frame
       this.mirror(d)
       this.mirrorMark=d
@@ -676,7 +692,7 @@ export class Renderer {
       cover.geometry=this.car.shell.geometry
       cover.visible=!!(this.bodyDepth!==false&&restore)
     }
-    const combined=this.mergeStrips!==false&&this.adaptive&&!around&&!still
+    const combined=this.mergeStrips!==false&&(this.adaptive||this.view===profiles[1])&&!around&&!still
     if(combined)this.bands.begin(this.camera)
     try{
       this.r.render(this.scene,this.camera)

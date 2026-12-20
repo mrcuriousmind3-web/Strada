@@ -31,7 +31,7 @@ export const reconstruct=/*glsl*/`
     float diff=abs(near-then.a);
     float trust=1.-smoothstep(.004+near*.018,.022+near*.056,diff);
     trust*=sat(min(min(old.x,1.-old.x),min(1.-old.y,old.y))*90.);
-    if(body&&carry>.0){
+    if(airQuality>.57&&body&&carry>.0){
       then.rgb=mix(then.rgb,lacquerHistory(old),.927);
     }else if(raw.a<.95)trust*=.454;
     if(sky)trust*=1.-.86*smoothstep(.03,.16,abs(lum(C-then.rgb)));
@@ -51,11 +51,11 @@ export const reconstruct=/*glsl*/`
     return vec4(mix(current,prior,history),encodeDepth(z));
   }
 `
-export function outputExtent(w,h,cssW,cssH,dpr,adaptive){
+export function outputExtent(w,h,cssW,cssH,dpr,adaptive,cap=1190000){
   if(!adaptive)return [w,h]
   // Hold a stable presentation size on a given display as the shading
   // grid changes. Never try to reconstruct more than 1.53x in one axis.
-  const scale=Math.min(1.53,Math.sqrt(1190000/(w*h)),dpr*cssW/w,dpr*cssH/h)
+  const scale=Math.min(1.53,Math.sqrt(cap/(w*h)),dpr*cssW/w,dpr*cssH/h)
   if(scale<1.089)return [w,h]
   return [Math.round(w*scale),Math.round(h*scale)]
 }

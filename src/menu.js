@@ -22,7 +22,7 @@ const stats=list=>'<div class="dataRows">'+list.map(([label,val])=>'<div><span>'
 const labels={
   ...touchLabels,
   layout:['Full','Minimal'],difficulty:difficultyNames,
-  quality:qualityNames,frameLimit:['60 FPS','30 FPS','Display'],
+  quality:qualityNames,frameLimit:['120 FPS','60 FPS','30 FPS','Display'],
   sky:['Journey','Afternoon','Sunset','Night'],weather:weatherNames,
   camera:['Chase','Wide','Hood','Bumper','Cockpit'],
   track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']

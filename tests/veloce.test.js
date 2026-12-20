@@ -6,6 +6,10 @@ import { resetTurbo, stepTurbo, grantTurbo, turboThrustMultiplier, turboTopBonus
 import { Drive } from '../src/drive.js'
 import { getPartyComparison } from '../src/split.js'
 import { PartyNet } from '../src/party-net.js'
+import { effectPlan } from '../src/fidelity.js'
+import { resolutionPlan } from '../src/driving-resolution.js'
+import { outputExtent } from '../src/reconstruct.js'
+import { frameRates, FramePacer } from '../src/pacing.js'
 
 test('Veloce garage has 8 distinct Forza-class cars with unique mesh & Blender paths', () => {
   assert.equal(extendedLineup.length, 8)
@@ -96,6 +100,11 @@ test('Party side-by-side comparison pairs P1 Host left and P2 Guest right with g
   assert.equal(cmp.gapM, 8)
 })
 
+async function waitUntil(pred, timeout = 1500) {
+  const end = Date.now() + timeout
+  while (!pred() && Date.now() < end) await new Promise(r => setTimeout(r, 15))
+}
+
 test('PartyNet syncs two local drivers over BroadcastChannel and recovers from ping keepalive', async () => {
   const host = new PartyNet({})
   const guest = new PartyNet({})
@@ -113,7 +122,7 @@ test('PartyNet syncs two local drivers over BroadcastChannel and recovers from p
     guest.attachBroadcast()
 
     guest.sendBC({ t: 'hello', from: guest.selfId, profile: guest.selfProfile, ready: true })
-    await new Promise(r => setTimeout(r, 120))
+    await waitUntil(() => host.members.size === 2 && guest.members.size === 2)
     assert.equal(host.members.size, 2, 'host sees guest after hello')
     assert.equal(guest.members.size, 2, 'guest sees roster after hello')
 
@@ -127,11 +136,30 @@ test('PartyNet syncs two local drivers over BroadcastChannel and recovers from p
     host.pruneAndBroadcast()
     assert.equal(host.members.size, 1, '95s idle prunes guest')
     guest.sendToHost({ t: 'ping', profile: guest.selfProfile, ready: true })
-    await new Promise(r => setTimeout(r, 120))
+    await waitUntil(() => host.members.size === 2)
     assert.equal(host.members.size, 2, 'ping restores guest automatically')
     assert.equal(host.members.get(guest.selfId).ready, true, 'ping preserves guest ready state')
   } finally {
     guest.close()
     host.close()
   }
+})
+
+test('Lightweight mode automatically disables heavy AO/shadows and defaults cap to 120 FPS', async () => {
+  const { profiles } = await import('../src/fidelity.js')
+  assert.equal(frameRates[0], 120, 'Default frameLimit[0] is 120 FPS')
+  const pacer = new FramePacer()
+  let presented = 0
+  for (let i = 0; i < 120; i++) {
+    if (pacer.present(i * (1000 / 120), frameRates[0])) presented++
+  }
+  assert.ok(presented >= 118, `120 FPS pacer delivered ${presented}/120 frames`)
+  const autoPlan = resolutionPlan(profiles[0], 1920, 1080, 1.25)
+  assert.ok(autoPlan.floor <= 0.56, `Auto floor ${autoPlan.floor} allows scaling down cleanly`)
+  const lightFx = effectPlan(profiles[0], 0.55, true)
+  assert.ok(lightFx.detail <= 0.57, `Light Auto skips 15-tap cavity AO (detail=${lightFx.detail})`)
+  assert.equal(lightFx.atlas, 1024, 'Light Auto drops shadow map to 1024')
+  assert.equal(lightFx.paint, 128, 'Light Auto drops cubemap probe to 128')
+  const [ow, oh] = outputExtent(640, 360, 1920, 1080, 1, true, 580000)
+  assert.ok(ow * oh <= 600000, `Capped reconstruct output (${ow}x${oh}) saves bandwidth`)
 })
