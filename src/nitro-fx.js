@@ -251,6 +251,24 @@ const flameFrag = /*glsl*/`
   }
 `
 
+function makeSparkTexture() {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = c.height = 32
+  const g = c.getContext('2d')
+  if (!g) return null
+  const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16)
+  grad.addColorStop(0, 'rgba(255, 255, 255, 1)')
+  grad.addColorStop(0.35, 'rgba(210, 245, 255, 0.9)')
+  grad.addColorStop(0.7, 'rgba(0, 217, 255, 0.35)')
+  grad.addColorStop(1, 'rgba(0, 217, 255, 0)')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 32, 32)
+  const tex = new T.CanvasTexture(c)
+  tex.needsUpdate = true
+  return tex
+}
+
 function makeSparkSystem(offsets) {
   const perPipe = 11
   const total = Math.max(12, offsets.length * perPipe)
@@ -272,12 +290,14 @@ function makeSparkSystem(offsets) {
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))
   geo.setAttribute('color', new T.BufferAttribute(colors, 3))
 
+  const sparkTex = makeSparkTexture()
   const mat = new T.PointsMaterial({
-    size: 0.085,
+    size: 0.15,
+    map: sparkTex || undefined,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.95,
     blending: T.AdditiveBlending,
     depthWrite: false
   })
