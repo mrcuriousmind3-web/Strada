@@ -551,15 +551,20 @@ export class Party {
     if (this.active && this.net) {
       const map = mapById(this.settings.mapId)
       const skyNames = ['Journey', 'Afternoon', 'Sunset', 'Night']
-      const members = Array.from(this.net.members.values())
-      const roster = members.map(m => {
+      const rawMembers = Array.from(this.net.members.values())
+      const members = [
+        ...rawMembers.filter(m => m.isHost),
+        ...rawMembers.filter(m => !m.isHost).sort((x, y) => x.id.localeCompare(y.id))
+      ]
+      const roster = members.map((m, idx) => {
         const c = carMeta(m.carId)
         const cls = PI_CLASSES[c.cls] || PI_CLASSES.A
         const kick = this.isHost && !m.isHost ? `<button class="kickBtn" data-action="party-kick-${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ''
+        const laneBadge = `<em class="gridLane ${idx % 2 === 0 ? 'left' : 'right'}">P${idx + 1} · ${idx % 2 === 0 ? 'LEFT' : 'RIGHT'}</em>`
         return `<div class="partyMember">
           <span class="partyDot" style="background:${esc(m.color || '#00d9ff')}"></span>
           <div class="pmInfo">
-            <b>${esc(m.name)}${m.isHost ? ' <em>HOST</em>' : ''}</b>
+            <b>${esc(m.name)}${m.isHost ? ' <em>HOST</em>' : ''}${laneBadge}</b>
             <small><span class="piMini" style="background:${cls.color}">${cls.label} ${c.pi}</span> ${esc(c.name)}</small>
           </div>
           <span class="pmState ${m.ready ? 'ready' : ''}">${m.ready ? 'READY' : 'WAIT'}</span>
@@ -569,6 +574,10 @@ export class Party {
 
       const emotes = `<div class="emoteBar">${QUICK_EMOTES.map((t, i) => `<button data-action="party-emote-${i}">${t}</button>`).join('')}</div>`
 
+      const primaryBtn = this.isHost
+        ? `<button class="row entry" data-action="party-start">${icon('resume')}<span>${this.inSession ? 'Restart Side-by-Side (' + members.length + ')' : 'Start Side-by-Side (' + members.length + ')'}</span></button>`
+        : `<button class="row entry" data-action="party-ready">${icon('check')}<span>${this.net.members.get(this.net.selfId)?.ready ? 'Unready' : 'Ready Up'}</span></button>`
+
       const controls = this.isHost ? `
         ${adjust('party-map', 'Map', map.name, 'pin')}
         ${adjust('party-mode', 'Mode', this.settings.mode === 'race' ? 'Party Race' : 'Free Roam', 'chequers')}
@@ -577,14 +586,12 @@ export class Party {
         <button class="row" data-action="party-visibility" role="switch" aria-checked="${this.settings.isPublic}">
           ${icon('duo')}<span>Public Lobby</span><span class="switch" aria-hidden="true"></span>
         </button>
-        <button class="row entry" data-action="party-start">${icon('resume')}<span>${this.inSession ? 'Restart Side-by-Side (' + members.length + ')' : 'Start Side-by-Side (' + members.length + ')'}</span></button>
       ` : `
         <div class="partySummary">
           <span><b>Map</b> ${esc(map.name)}</span>
           <span><b>Mode</b> ${this.settings.mode === 'race' ? 'Party Race' : 'Free Roam'}</span>
           <span><b>Sky</b> ${skyNames[this.settings.sky]} · ${weatherNames[this.settings.weather]}</span>
         </div>
-        <button class="row entry" data-action="party-ready">${icon('check')}<span>${this.net.members.get(this.net.selfId)?.ready ? 'Unready' : 'Ready Up'}</span></button>
       `
 
       const inGame = this.inSession && this.isHost
@@ -604,8 +611,9 @@ export class Party {
         ${profileBar}
         <div class="partyRoster">${roster}</div>
         <p class="driveNote">Grid: P1 Host starts Left · P2 starts Right side by side on full screen.</p>
-        ${controls}
+        ${primaryBtn}
         ${inGame}
+        ${controls}
         ${emotes}
         <button class="row" data-action="party-leave">${icon('close')}<span>Leave Party</span></button>
       </div>`
