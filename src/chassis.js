@@ -1,7 +1,7 @@
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
-import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
+import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH,isTestSite,surfaceAt,courseLength} from './route.js'
 import {extendedSetup,modelIdOf} from './catalog.js'
 import {resetTurbo,stepTurbo,turboThrustMultiplier,turboTopBonusMs} from './turbo.js'
 
@@ -148,7 +148,8 @@ export function resetChassis(s){
     ax:0,ay:0,normalG:1,abs:0,tcs:0,pitchRate:0,rollRate:0,heaveRate:0,
     scrape:0,grinding:0,damage:0,bodyWear:0,alignment:0,hitTimer:0,contact:null,wrecked:false,wreckTime:0,incident:null,
     curb:0,steerDemand:0,frontSlip:0,rearSlip:0,slipRatio:0,
-    engineDamage:0,tyreDamage:[0,0,0,0]
+    engineDamage:0,tyreDamage:[0,0,0,0],
+    airY:0,airVy:0,airPitch:0,airborne:false,airTime:0
   })
   resetRide(s)
   resetTurbo(s)
@@ -258,10 +259,51 @@ export function stepChassis(s,input,dt){
   const [fx1,fy1,lossR,splitR,shareR,rearUse]=axle(rl,rr,driveR-dir*stopR,rearSlip,
     capacity,cfg.corner*1.082,rearPriority*(1-s.hand),modulation,s.hand,serviceR>abs(driveR))
   const fx=fx0*cd-fy0*sd,fy=fy0*cd+fx0*sd
-  const ax=fx+fx1, ay=fy+fy1
-  const groundX=-GRAVITY*(slope*cy+incline*sy)*smooth(0,1.6,speed)
-  const groundY=GRAVITY*(slope*sy-incline*cy)*smooth(.37,3.5,speed)
-  const longitudinal=ax+groundX-dir*resistance
+  let ax=fx+fx1, ay=fy+fy1
+  const test=isTestSite()
+  let airborne=false
+  if(test){
+    const surf=surfaceAt(s.d,s.l)
+    const ground=surf.rampY
+    const slope=clamp(surf.slope,-.55,.55)
+    const climbV=u*slope
+    const prevY=s.airY||0,prevVy=s.airVy||0
+    const freeY=prevY+prevVy*dt-.5*GRAVITY*dt*dt
+    if(s.airborne||prevY>ground+.045||(prevVy>.7&&freeY>ground+.032)){
+      airborne=true
+      const nextVy=prevVy-GRAVITY*dt
+      const nextY=prevY+.5*(prevVy+nextVy)*dt
+      if(nextY<=ground){
+        const impact=max(0,-(nextVy-climbV))
+        airborne=false
+        s.airY=ground
+        s.airVy=max(0,climbV)
+        if(s.heaveRate!==undefined)s.heaveRate=clamp(s.heaveRate-impact*.25,-1.6,.4)
+        if(s.pitchRate!==undefined)s.pitchRate=clamp(s.pitchRate+impact*.16,-1.2,1.2)
+        if((s.airTime||0)>.30)s.event('land',{airTime:s.airTime,impact})
+        s.airTime=0
+        s.airPitch=damp(s.airPitch||0,-Math.atan(slope)*.72,14,dt)
+      }else{
+        s.airY=nextY
+        s.airVy=nextVy
+        s.airTime=(s.airTime||0)+dt
+        s.airPitch=damp(s.airPitch||0,clamp(-atan2(nextVy,max(10,speed))*.85,-.34,.34),6.5,dt)
+      }
+    }else{
+      s.airY=ground
+      s.airVy=climbV
+      s.airTime=0
+      s.airPitch=damp(s.airPitch||0,-Math.atan(slope)*.72,16,dt)
+    }
+    s.airborne=airborne
+  }else if(s.airY||s.airborne||s.airPitch){
+    s.airY=s.airVy=s.airPitch=s.airTime=0
+    s.airborne=false
+  }
+  if(airborne)ax=ay=0
+  const groundX=airborne?0:-GRAVITY*(slope*cy+incline*sy)*smooth(0,1.6,speed)
+  const groundY=airborne?0:GRAVITY*(slope*sy-incline*cy)*smooth(.37,3.5,speed)
+  const longitudinal=ax+groundX-dir*(airborne?max(0,resistance-s.ride.drag):resistance)
   const lateral=ay+groundY
   // A wetter or softer right shoulder tugs the car to the right while
   // coasting. Under hard braking the higher-grip side can pull it back.
@@ -318,7 +360,7 @@ export function stepChassis(s,input,dt){
   const forward=s.vel*c-s.sideVel*sn,right=s.vel*sn+s.sideVel*c
   s.lat=forward*sy+right*cy
   const progress=(forward*cy-right*sy)/(1-s.l*k)
-  s.d=clamp(s.d+progress*dt,0,LENGTH)
+  s.d=clamp(s.d+progress*dt,0,courseLength())
   s.l+=s.lat*dt
   if(s.d===0&&s.vel<0)s.vel=0
   s.yaw+=.5*(r+s.rot)*dt-(heading(s.d)-rRoad)

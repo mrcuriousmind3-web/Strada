@@ -3,7 +3,7 @@ import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
 import {Chart} from './chart.js'
 import {timeToRepair} from './incident.js'
-import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
+import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr,courseSections,courseStageAt,courseStageLen,courseLength,courseFinishName,getCourse} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
 import {modelIdOf} from './catalog.js'
@@ -212,14 +212,15 @@ export class HUD{
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
   }
   update(s,now,fps){
-    const section=stageAt(s.d)
-    const dest=Math.min(LENGTH,(section+1)*STAGE)
+    const secs=courseSections(),stageLen=s.courseStage??courseStageLen(),len=courseLength(),ck=getCourse()
+    const section=courseStageAt(s.d)
+    const dest=Math.min(s.courseEnd??len,(section+1)*stageLen)
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
-    if(this.current!==section||this.mode!==s.mode){
-      this.current=section;this.mode=s.mode
-      text($('place'),sections[section].name)
-      text($('next'),sections[section+1]?.name||finishName)
+    if(this.current!==section||this.mode!==s.mode||this.courseKey!==ck){
+      this.current=section;this.mode=s.mode;this.courseKey=ck
+      text($('place'),secs[section].name)
+      text($('next'),secs[section+1]?.name||courseFinishName())
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
       text($('discipline'),racing?'Road race':'Time trial')
@@ -237,7 +238,7 @@ export class HUD{
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
       text($('remain'),lengthLabel(dest-s.d,this.imperial))
-      $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
+      $('progress').style.transform='scaleX('+clamp((s.d-section*stageLen)/stageLen,.01,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }
     if(racing){
