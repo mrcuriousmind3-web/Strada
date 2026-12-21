@@ -99,6 +99,17 @@ export const extendedLineup = [
     turboPower: 1.58, turboCap: 120, turboDrain: 20, turboRecharge: 1.6, turboTopBonus: 48,
     defaultDesign: [0, 0, 0], pitchScale: 0.85,
     tagline: 'Angular fastback drift icon with pop-up pods, rear louvers, intercooler, and deep-dish rims.'
+  },
+  {
+    name: 'Tachyon Tartarus', brand: 'RAESR', year: '2026', type: 'Direct-Drive Hyper EV · Quad Motor',
+    drivetrain: 'AWD', modelId: 1, customMesh: true,
+    meshPath: './models/cars/8', blendPath: 'art/cars/raesr-tachyon-tartarus.glb',
+    pi: 999, cls: 'X', aeroKit: 'none',
+    exhaustOffsets: [[-0.44, 0.36, 2.38], [-0.22, 0.36, 2.38], [0.22, 0.36, 2.38], [0.44, 0.36, 2.38]],
+    power: 1250, weight: 1338, speed: 396, grip: 1.34, edge: 1.057, tint: 5,
+    turboPower: 1.65, turboCap: 130, turboDrain: 24, turboRecharge: 1.28, turboTopBonus: 62,
+    defaultDesign: [0, 2, 3], pitchScale: 1.24,
+    tagline: 'Fighter-canopy hyper-EV imported from RAESR Tachyon Tartarus 3D mesh with quad-motor torque vectoring & ground-effect aero.'
   }
 ]
 
@@ -134,7 +145,11 @@ export const extendedSetup = [
   // 7: Kuro Drift 84 (matches kuro-drift.blend)
   { wb: 2.49, radius: 0.338, front: 0.49, height: 0.502, inertia: 1.39, drive: 0,
     nose: 2.22, tail: 2.18, redline: 8000, gears: [78, 126, 178, 232, 286, 316],
-    corner: 10.6, aero: 0.000112, delivery: 0.095, spring: 0.96, brakes: 0.652, lock: 0.64, boost: 1.06, shiftTime: 0.12 }
+    corner: 10.6, aero: 0.000112, delivery: 0.095, spring: 0.96, brakes: 0.652, lock: 0.64, boost: 1.06, shiftTime: 0.12 },
+  // 8: RAESR Tachyon Tartarus (matches raesr_tachyon_tartarus.glb)
+  { wb: 2.928, radius: 0.360, front: 0.445, height: 0.375, inertia: 1.54, drive: 0.42,
+    nose: 2.55, tail: 2.41, redline: 9800, gears: [98, 154, 212, 268, 326, 378, 430],
+    corner: 14.8, aero: 0.00032, delivery: 0.036, spring: 1.32, brakes: 0.642, lock: 0.48, boost: 1.18, shiftTime: 0.055 }
 ]
 
 export const modelIdOf = id => {

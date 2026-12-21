@@ -2,7 +2,7 @@ import {nearestJoint} from './bays.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
-import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
+import {bridges,clamp,mix,noise,ranges,smooth,isTestSite,surfaceAt,courseWidth} from './route.js'
 import {modelIdOf} from './catalog.js'
 
 const {abs,exp,max,min}=Math
@@ -127,7 +127,10 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     w.d=d
     w.l=l
     const lane=abs(l)
-    w.shoulder=smooth(3.71,4.36,lane)
+    const testSite=isTestSite()
+    const testSurf=testSite?surfaceAt(d,l):null
+    const roadHalf=testSite?courseWidth(d):4.25
+    w.shoulder=testSite?smooth(roadHalf-.55,roadHalf+.15,lane):smooth(3.71,4.36,lane)
     edge=max(edge,w.shoulder)
     // Continuous white edge and the short centre dashes. A 150 mm tread
     // footprint rounds the raised paint and its lower wet friction.
@@ -146,8 +149,8 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
       const extra=7*(1-clamp(2*load/nominal,.43,1.73))+4*(1-w.pressure)
       w.skim=smooth(.34,.96,w.film)*smooth(skimStart[modelIdOf(s.carId)],64,speed+extra)
     }else w.skim=0
-    w.grip=1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim
-    w.drag=filmDrag*w.film+.076*speed*w.shoulder+.176*w.skim
+    w.grip=(1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim)*(testSurf?testSurf.grip:1)
+    w.drag=filmDrag*w.film+.076*speed*w.shoulder+.176*w.skim+(testSurf?testSurf.drag:0)
 
     // A repeatable, spatial profile. Long settlement undulations are
     // shared by both tracks. Shorter roughness and gutter texture differ
@@ -158,7 +161,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     const grain=noise(d*.437,l*.59-123)*.00235
     const fine=noise(d*1.18+13,l*1.263)*(.0011+w.shoulder*.014)*filter
     w.relief=move*((broad+grain+fine)*(1-.491*deck)+.00093*w.paint-
-      .0063*w.joint-.0012*w.shoulder+.0082*w.stud*(.44+.56*filter))
+      .0063*w.joint-.0012*w.shoulder+.0082*w.stud*(.44+.56*filter)+(testSurf?testSurf.bump:0))
     // A pinched sidewall increases drag and loses grip before deflation.
     // Its flat spot returns once per wheel revolution, including in reverse.
     stepCasing(s,w,i,dt,speed,load,move)

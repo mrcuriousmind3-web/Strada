@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { extendedLineup, extendedSetup, modelIdOf, carRatings, PI_CLASSES } from '../src/catalog.js'
 import { MAPS, mapById, mapLength } from '../src/maps.js'
+import { setCourse, getCourse, isTestSite, courseLength, surfaceAt } from '../src/route.js'
 import { resetTurbo, stepTurbo, grantTurbo, turboThrustMultiplier, turboTopBonusMs } from '../src/turbo.js'
 import { Drive } from '../src/drive.js'
 import { getPartyComparison } from '../src/split.js'
@@ -11,14 +15,15 @@ import { resolutionPlan } from '../src/driving-resolution.js'
 import { outputExtent } from '../src/reconstruct.js'
 import { frameRates, FramePacer } from '../src/pacing.js'
 
-test('Veloce garage has 8 distinct Forza-class cars with unique mesh & Blender paths', () => {
-  assert.equal(extendedLineup.length, 8)
-  assert.equal(extendedSetup.length, 8)
+test('Veloce garage has 9 distinct Forza-class cars including RAESR Tachyon Tartarus', () => {
+  assert.equal(extendedLineup.length, 9)
+  assert.equal(extendedSetup.length, 9)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const meshes = new Set()
   extendedLineup.forEach((car, i) => {
     assert.ok(PI_CLASSES[car.cls], `Valid PI class for ${car.name}`)
     assert.ok([0, 1, 2].includes(modelIdOf(i)), `modelId in 0..2 for ${car.name}`)
-    assert.ok(car.blendPath && car.blendPath.endsWith('.blend'), `blendPath for ${car.name}`)
+    assert.ok(car.blendPath && (car.blendPath.endsWith('.blend') || car.blendPath.endsWith('.glb')), `blendPath for ${car.name}`)
     assert.ok(!meshes.has(car.meshPath), `unique meshPath for ${car.name}`)
     meshes.add(car.meshPath)
     assert.ok(extendedSetup[i].gears.length >= 5)
@@ -27,17 +32,35 @@ test('Veloce garage has 8 distinct Forza-class cars with unique mesh & Blender p
       assert.ok(r[k] >= 0 && r[k] <= 100, `${car.name} ${k}=${r[k]}`)
     }
   })
+  const raesr = extendedLineup[8]
+  assert.equal(raesr.name, 'Tachyon Tartarus')
+  assert.equal(raesr.cls, 'X')
+  assert.equal(raesr.meshPath, './models/cars/8')
+  for (const variant of ['8.car', '8-lite.car']) {
+    const filePath = path.join(root, 'public', 'models', 'cars', variant)
+    const buf = fs.readFileSync(filePath)
+    assert.equal(buf.toString('ascii', 0, 4), 'STR1', `${variant} has STR1 header`)
+    assert.ok(buf.byteLength > 10000, `${variant} has binary geometry (${buf.byteLength} bytes)`)
+  }
 })
 
-test('Veloce maps cover valid route bounds and include Midnight night run', () => {
-  assert.equal(MAPS.length, 6)
+test('Veloce maps include Midnight run and opt-in Test Site Proving Grounds', () => {
+  assert.equal(MAPS.length, 7)
+  assert.equal(MAPS[0].id, 'passo-sera')
+  assert.ok(!MAPS[0].noDefaultSpawn, 'Default startup map stays Passo Sera')
   for (const m of MAPS) {
-    assert.ok(m.start >= 0 && m.end <= 24000 && m.end > m.start, m.id)
+    const maxEnd = m.id === 'test-site' ? 4800 : 24000
+    assert.ok(m.start >= 0 && m.end <= maxEnd && m.end > m.start, m.id)
     assert.ok(mapLength(m) >= 4000)
     assert.equal(mapById(m.id).id, m.id)
   }
   const night = mapById('costa-midnight')
   assert.equal(night.sky, 3)
+  const testSite = mapById('test-site')
+  assert.equal(testSite.noDefaultSpawn, true)
+  assert.equal(testSite.id, 'test-site')
+  assert.equal(testSite.start, 0)
+  assert.equal(testSite.end, 4800)
 })
 
 test('Turbo boost depletes, boosts thrust & top speed, recharges, and obeys cooldown', () => {
@@ -63,7 +86,7 @@ test('Turbo boost depletes, boosts thrust & top speed, recharges, and obeys cool
   assert.equal(s.turbo, baseCap)
 })
 
-test('All 8 cars drive cleanly through Drive physics without NaN or bounds errors', () => {
+test('All 9 cars drive cleanly through Drive physics without NaN or bounds errors', () => {
   for (let id = 0; id < extendedLineup.length; id++) {
     const s = new Drive()
     s.select(id)
@@ -73,6 +96,63 @@ test('All 8 cars drive cleanly through Drive physics without NaN or bounds error
     assert.ok(Number.isFinite(s.vel) && s.vel > 5, `car ${id} moves forward`)
     assert.ok(Number.isFinite(s.d) && s.d > 0)
     assert.ok(Number.isFinite(s.turbo))
+  }
+})
+
+test('Test Site Proving Grounds stays opt-in and simulates ramps, ice, split-mu, and jumps', () => {
+  assert.equal(getCourse(), 'passo')
+  assert.equal(isTestSite(), false)
+  assert.equal(courseLength(), 24000)
+  try {
+    setCourse('test-site')
+    assert.equal(isTestSite(), true)
+    assert.equal(courseLength(), 4800)
+
+    // Verify ramp elevation, low-grip ice sheet, split-mu contrast, and dirt/washboard zones
+    let maxRampY = 0
+    for (let d = 700; d <= 1450; d += 2) {
+      maxRampY = Math.max(maxRampY, surfaceAt(d, 0).rampY, surfaceAt(d, -2.5).rampY)
+    }
+    assert.ok(maxRampY > 1.0, `Test Site has physical ramp geometry (peak=${maxRampY.toFixed(2)}m)`)
+
+    let minIceGrip = 1, maxDirtDrag = 0, maxBump = 0
+    for (let d = 1600; d <= 3400; d += 5) {
+      const s = surfaceAt(d, 0)
+      minIceGrip = Math.min(minIceGrip, s.grip)
+      maxDirtDrag = Math.max(maxDirtDrag, s.drag)
+      maxBump = Math.max(maxBump, s.bump)
+    }
+    assert.ok(minIceGrip < 0.35, `Test Site includes low-grip ice surface (grip=${minIceGrip})`)
+    assert.ok(maxDirtDrag > 0.1, `Test Site includes loose dirt/gravel rolling drag (drag=${maxDirtDrag})`)
+    assert.ok(maxBump > 0, `Test Site includes washboard/bump terrain (bump=${maxBump})`)
+
+    // Verify asymmetric split-mu grips (left ice vs right dry tarmac) around 2240..2360m
+    let foundSplitMu = false
+    for (let d = 2220; d <= 2390; d += 5) {
+      const left = surfaceAt(d, -2.5), right = surfaceAt(d, 2.5)
+      if (left.grip < 0.4 && right.grip >= 0.85) { foundSplitMu = true; break }
+    }
+    assert.ok(foundSplitMu, 'Split-mu section differentiates left ice from right dry tarmac')
+
+    // Drive RAESR Tachyon Tartarus onto a ramp and verify airborne jump + landing event
+    let landed = false
+    const s = new Drive(kind => { if (kind === 'land') landed = true })
+    s.courseStart = 0
+    s.courseEnd = 4800
+    s.select(8)
+    s.reset(850)
+    s.l = -2.2
+    s.vel = 68
+    let maxAirY = 0
+    for (let i = 0; i < 360; i++) {
+      s.tick({ throttle: 1, brake: 0, turn: 0, hand: 0, boost: true })
+      maxAirY = Math.max(maxAirY, s.airY || 0)
+    }
+    assert.ok(Number.isFinite(s.vel) && Number.isFinite(s.airY) && Number.isFinite(s.airPitch))
+    assert.ok(maxAirY > 0.2, `Car launches airborne off ramp (maxAirY=${maxAirY.toFixed(2)}m)`)
+    assert.equal(landed, true, 'Landing emits land event')
+  } finally {
+    setCourse('passo')
   }
 })
 

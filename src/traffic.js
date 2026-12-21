@@ -3,7 +3,7 @@ import {resetRace,stepRace} from './race.js'
 import {paint} from './motor.js'
 import {setup,damp} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
-import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
+import {courseLength,curve,heading,random,clamp,ranges,towns,isTestSite} from './route.js'
 
 const {sin,cos,min,max,abs,sqrt,atan2,hypot}=Math
 const ahead=984,behind=660
@@ -27,7 +27,7 @@ function stream(s,start){
   const list=s.traffic=[]
   for(const [dir,first] of [[1,68],[-1,306]]){
     let d=start+first
-    while(d<min(LENGTH+34,start+ahead)){
+    while(d<min(courseLength()+34,start+ahead)){
       list.push(createCar(rng,d,dir))
       d+=spacing(rng,dir)
     }
@@ -40,7 +40,7 @@ function stream(s,start){
 export function resetTraffic(s,start){
   s.race=null
   if(s.competing)resetRace(s)
-  else if(s.pair){s.traffic=[];s.streaming=false}
+  else if(s.pair||isTestSite()){s.traffic=[];s.streaming=false}
   else stream(s,start)
   s.nearby=[]
   s.nextPlan=0
@@ -64,7 +64,7 @@ function maintain(s){
       tail=min(tail,gap)
     }else south=max(south,gap)
   }
-  if(s.d+ahead<LENGTH+34){
+  if(s.d+ahead<courseLength()+34){
     if(north<ahead-s.nextNorth){
       list.push(createCar(rng,s.d+ahead,1))
       s.nextNorth=spacing(rng,1)
@@ -76,7 +76,7 @@ function maintain(s){
   }
   // Trailing cars never materialize on the starting grid or feed an
   // indefinitely growing queue if the player parks in the driving lane.
-  if(tail> -137&&s.d>behind&&s.vel>2&&s.d<LENGTH-70){
+  if(tail> -137&&s.d>behind&&s.vel>2&&s.d<courseLength()-70){
     list.push(createCar(rng,s.d-behind+29,1))
   }
 }
@@ -185,7 +185,7 @@ function cruisePlan(s){
   // pass and the return to the right. A stopped car can be passed slowly.
   if(s.passing){
     if(!s.passing.active||s.passing.d<s.d-17.4)s.passing=null
-  }else if(blocked&&blocked.d-s.d<39&&(blocked.wrecked||s.vel>14&&s.d<LENGTH-410)){
+  }else if(blocked&&blocked.d-s.d<39&&(blocked.wrecked||s.vel>14&&s.d<courseLength()-410)){
     s.passing=passCandidate(s,blocked,limit)
   }
   if(blocked&&(!s.passing||s.l>-.74)){
@@ -252,7 +252,7 @@ function moveCar(t,dt){
   t.l+=right*dt
   t.yaw+=t.rot*dt-(heading(t.d)-oldHeading)
   t.travel+=t.speed*dt
-  if(t.d< -91||t.d>LENGTH+38)t.active=false
+  if(t.d< -91||t.d>courseLength()+38)t.active=false
 }
 export function updateTraffic(s,dt){
   if(s.competing)return stepRace(s,dt)
@@ -266,7 +266,7 @@ export function updateTraffic(s,dt){
     if(t.active&&abs(t.d-s.d)<570)near.push(t)
     return
   }
-  if(!s.trafficEnabled||s.racing){
+  if(!s.trafficEnabled||s.racing||isTestSite()){
     if(s.traffic.length){
       for(const t of s.traffic)t.active=false
       s.traffic.length=0

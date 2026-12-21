@@ -3,7 +3,7 @@ import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
 import {lineup} from './motor.js'
-import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
+import {clamp,heading,stageAt,STAGE,LENGTH,courseLength,courseStageLen,courseStageAt} from './route.js'
 import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
 import {resetTraffic,updateTraffic,cruiseControls} from './traffic.js'
@@ -72,11 +72,12 @@ export class Drive {
   reset(distance=0,mode=this.mode){
     if(mode!=='pair')this.pair=null
     const baseStart=this.courseStart??0
-    const d=mode==='race'?baseStart:clamp(distance,0,LENGTH)
+    const len=courseLength()
+    const d=mode==='race'?baseStart:clamp(distance,0,len)
     this.hitHistory.clear()
     this.rails=new RailHistory()
     Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
-      started:false,finished:false,sector:stageAt(d),entry:d,passes:0,
+      started:false,finished:false,sector:courseStageAt(d),entry:d,passes:0,
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===baseStart,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
@@ -260,8 +261,9 @@ export class Drive {
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
     this.prevHeading=heading(this.d)
-    const endD=this.courseEnd??LENGTH
-    if(!this.wrecked&&this.d>=min(endD,(this.sector+1)*STAGE)){
+    const endD=this.courseEnd??courseLength()
+    const stageLen=this.courseStage??courseStageLen()
+    if(!this.wrecked&&this.d>=min(endD,(this.sector+1)*stageLen)){
       const split=this.timing-this.lastGate
       this.sectorTimes.push(split)
       this.sectorPeaks.push(this.legPeak)
