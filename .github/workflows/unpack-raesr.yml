@@ -1,0 +1,40 @@
+name: Unpack RAESR Car Models
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'art/.raesr_stage/manifest.json'
+      - '.github/workflows/unpack-raesr.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reconstruct 8.car and 8-lite.car and verify SHA-256
+        run: |
+          node art/.raesr_stage/unpack.mjs
+          node - <<'JS'
+          const fs = require('fs'), crypto = require('crypto');
+          const m = JSON.parse(fs.readFileSync('art/.raesr_stage/manifest.json', 'utf8'));
+          const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+          if (sha('public/models/cars/8.car') !== m.sha8) throw new Error('8.car SHA mismatch');
+          if (sha('public/models/cars/8-lite.car') !== m.sha8L) throw new Error('8-lite.car SHA mismatch');
+          console.log('Verified 8.car & 8-lite.car exact SHA-256!');
+          JS
+      - name: Commit binaries and remove staging dir
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -rf art/.raesr_stage
+          git add public/models/cars/8.car public/models/cars/8-lite.car
+          git commit -m "Add RAESR Tachyon Tartarus STR1 models (8.car & 8-lite.car)"
+          git push origin HEAD:main

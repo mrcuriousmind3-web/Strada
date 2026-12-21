@@ -1,20 +1,16 @@
 {
-  "chunks": 11,
-  "sha8": "a3adb2b63846c93c6abdecd9c37368db7275ce58d9e36a89a23bd2a2000dfa64",
-  "sha8L": "53783731c93aa2170a4a6e197103b41c612e24390e1eefd11ce17a1dac832208",
-  "bytes8": 227728,
-  "bytes8L": 135104,
+  "chunks": 9,
   "blobShas": {
-    "p0.txt": "224fe3953201fc461449c8bfc543c3d84d439944",
-    "p1.txt": "1fe41e56e29506824cf8e8e4c5af620a88df8ca9",
-    "p2.txt": "75a71814e0405fcab57a51e18021ab636ad42dfb",
-    "p3.txt": "482e82dcd8807c9d8d4ba2d5a4f26776306688c2",
-    "p4.txt": "0968e412267d7c7004d99b94b4c04f635db51305",
-    "p5.txt": "3a6967c12d688071136c0a1ffa79b091c4ccddd1",
-    "p6.txt": "ed26bff99dc3461320127146ea7db16bcb1c4fe8",
-    "p7.txt": "7546b38b5011b8df97469455cc15c2a0f92d210d",
-    "p8.txt": "2cb7959153bfd31e1c386c4fc924cb650a787eb5",
-    "p9.txt": "4d26a4d1473afd4f95c4abb6ffbc2d18427e8e43",
-    "p10.txt": "9f712d0f9facd55404388fefca6164d9024ffd14"
-  }
+    "r0.txt": "cdde14fb3b697f5605cced98c8920c1415dcc5dd",
+    "r1.txt": "33c8febf77e19f0c3609f94c5fa02f6a4c481a97",
+    "r2.txt": "974406aa213daa5687932c725ec426c3edab185b",
+    "r3.txt": "a5cacbc74cc002a4dc63c963f58e6e360257e48b",
+    "r4.txt": "0daef62b5b825556cec56c69e4e1305cf1f8057b",
+    "r5.txt": "3b1a58046fe018a3fbb21c4143118b14a657758a",
+    "r6.txt": "8ee4bd37592831124b39af503a294670748dbd26",
+    "r7.txt": "17c4c3f1fb7e95dac5b6da2a43813148f6856222",
+    "r8.txt": "b4f800b008d1bc945e4539a72ba3c554a808165d"
+  },
+  "sha8": "371b50b1fd238623b0aef7252efe81e7eb29eb888385167b6e47bfe2feaaa6ff",
+  "sha8L": "df9e2864eb7cd0709da6a77023fc160d778a4ddabe12e7e0496cc805719754d8"
 }
