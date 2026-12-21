@@ -292,7 +292,7 @@ export class Party {
           sign: 1,
           active: false,
           d: 0, l: 1.6, speed: 0, sideVel: 0, yaw: 0, rot: 0, steer: 0,
-          pitch: 0, roll: 0, heave: 0, travel: 0,
+          pitch: 0, roll: 0, heave: 0, airY: 0, airPitch: 0, travel: 0,
           brake: 0, brakeLight: 0, reverseLight: 0,
           boostLevel: 0, boostBurst: 0,
           wrecked: false, finished: false, finishTime: null,
@@ -373,6 +373,8 @@ export class Party {
       car.pitch += ((t.pi || 0) - car.pitch) * k
       car.roll += ((t.ro || 0) - car.roll) * k
       car.heave += ((t.he || 0) - car.heave) * k
+      car.airY = (car.airY || 0) + (((t.ay || 0) - (car.airY || 0)) * k)
+      car.airPitch = (car.airPitch || 0) + (((t.ap || 0) - (car.airPitch || 0)) * k)
       car.brakeLight = t.br || 0
       car.reverseLight = t.rv || 0
       car.travel += car.speed * dt
@@ -396,6 +398,8 @@ export class Party {
         pi: Math.round((s.pitch || 0) * 1000) / 1000,
         ro: Math.round((s.roll || 0) * 1000) / 1000,
         he: Math.round((s.heave || 0) * 1000) / 1000,
+        ay: Math.round((s.airY || 0) * 100) / 100,
+        ap: Math.round((s.airPitch || 0) * 1000) / 1000,
         br: Math.round((s.brakeLight || 0) * 100) / 100,
         rv: s.reverseLight ? 1 : 0,
         bo: Math.round((s.boostLevel || 0) * 100) / 100,
