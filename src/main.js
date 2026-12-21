@@ -13,7 +13,7 @@ import {climate} from './climate.js'
 import {Renderer} from './renderer.js'
 import {Drive,TICK} from './drive.js'
 import {lineup,colours,paint} from './motor.js'
-import {clamp,tunnelShade,sections} from './route.js'
+import {clamp,tunnelShade,sections,setCourse,courseStageLen} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
@@ -48,7 +48,10 @@ function settings(){
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
-    if(typeof value==='string'&&key==='mapId')p.mapId=mapById(value).id
+    if(typeof value==='string'&&key==='mapId'){
+      const chosen=mapById(value)
+      p.mapId=chosen.noDefaultSpawn?MAPS[0].id:chosen.id
+    }
     if(typeof p[key]==='number'&&Number.isFinite(value)){
       if(key in caps)p[key]=clamp(Math.round(value),0,caps[key])
       else p[key]=clamp(value,0,key==='best'?1e6:1)
@@ -85,8 +88,10 @@ export class Strada {
     this.skills=new SkillBook(staging)
     this.party=new Party(this,staging)
     this.activeMap=mapById(this.prefs.mapId)
+    setCourse(this.activeMap.id==='test-site'?'test-site':'passo')
     this.state.courseStart=this.activeMap.start
     this.state.courseEnd=this.activeMap.end
+    this.state.courseStage=courseStageLen()
     this.hideHud=false
     this.record=false
     this.fps=0
@@ -193,6 +198,7 @@ export class Strada {
     this.state.difficulty=this.prefs.difficulty
     this.state.courseStart=map.start
     this.state.courseEnd=map.end
+    this.state.courseStage=courseStageLen()
     const startAt=distance>0?distance:map.start
     this.state.reset(startAt,mode)
     this.skills?.resetChain()
@@ -224,12 +230,17 @@ export class Strada {
   }
   selectMap(id,launchMode=null){
     const m=mapById(id)
+    const course=m.id==='test-site'?'test-site':'passo'
+    setCourse(course)
+    this.game?.setCourse?.(course)
+    this.hud?.chart?.resetCourse?.()
     this.activeMap=m
     this.prefs.mapId=m.id
     this.prefs.sky=m.sky
     this.prefs.weather=m.weather
     this.state.courseStart=m.start
     this.state.courseEnd=m.end
+    this.state.courseStage=courseStageLen()
     this.save()
     if(launchMode)this.restart(m.start,launchMode)
     else this.applyPrefs()
@@ -416,6 +427,11 @@ export class Strada {
     if(type==='pass'){
       grantTurbo(s,18)
       this.skills?.pass(data)
+    }
+    if(type==='land'){
+      const air=data?.airTime||0
+      if(air>.32)this.skills?.add('Big Air',Math.min(1400,Math.round(air*440)),air>1.0)
+      if(air>.65)hud.toast(`AIR TIME   ${air.toFixed(2)} s`,1.45)
     }
     if(type==='finish'){
       this.skills?.bank()

@@ -195,6 +195,49 @@ void main(){
   }
   float seal=1.-smoothstep(.006,.015,abs(x-4.106));
   base*=1.-.15*seal;
+  if(testCourse>.5){
+    // Proving ground surface overlays: launch grid, ramps, wet skidpad, ice, split-mu, gravel, washboard, slalom kerbs, banked oval
+    float iceZone=smoothstep(1855.,1875.,d)*(1.-smoothstep(2155.,2175.,d));
+    float splitIce=(smoothstep(2165.,2180.,d)*(1.-smoothstep(2380.,2395.,d)))*(1.-smoothstep(-.15,.15,coord.x));
+    float ice=max(iceZone,splitIce);
+    float skid=smoothstep(1590.,1615.,d)*(1.-smoothstep(1855.,1875.,d));
+    float dirt=smoothstep(2650.,2675.,d)*(1.-smoothstep(3185.,3210.,d));
+    float wash=smoothstep(2415.,2435.,d)*(1.-smoothstep(2645.,2665.,d));
+    float slalom=smoothstep(3200.,3220.,d)*(1.-smoothstep(3710.,3730.,d));
+    float bankOval=smoothstep(4210.,4250.,d)*(1.-smoothstep(4620.,4660.,d));
+    // Dirt & gravel off-road zone
+    vec3 gravelCol=vec3(.34,.25,.16)+grain*.32;
+    base=mix(base,gravelCol,dirt*.92);
+    // Washboard visible concrete ribs
+    float rib=smoothstep(.2,.85,cos(d*1.9));
+    base=mix(base,vec3(.56,.54,.50),wash*rib*.62);
+    // Skidpad mirror gloss rings & wet darkness
+    float ring=1.-smoothstep(.08,.18,abs(fract(length(vec2(coord.x,mod(d,60.)-30.))*.12)-.5));
+    base=mix(base,base*.78+vec3(.88)*ring*.35,skid*.8);
+    // Translucent frosted ice / oil-slick slide sheet
+    vec3 iceCol=vec3(.48,.78,.94)+fine*.18;
+    base=mix(base,iceCol,ice*.78);
+    puddle=max(puddle,max(skid*.85,ice*.92));
+    wet=max(wet,max(skid*.9,ice*.95));
+    moisture=max(moisture,max(skid*.85,ice*.9));
+    rough=mix(rough,.08,max(skid*.75,ice*.92));
+    // Distance distance stripes at 100, 200, 400, 600m + start box + ramp chevrons
+    float dm=min(min(abs(d-100.),abs(d-200.)),min(abs(d-400.),abs(d-600.)));
+    float gateStripe=1.-smoothstep(.15,.32,dm);
+    float rampWarn=(smoothstep(745.,755.,d)*(1.-smoothstep(762.,768.,d)))+(smoothstep(875.,885.,d)*(1.-smoothstep(892.,898.,d)))+(smoothstep(1035.,1045.,d)*(1.-smoothstep(1052.,1058.,d)))+(smoothstep(1235.,1245.,d)*(1.-smoothstep(1252.,1258.,d)));
+    base=mix(base,vec3(.96,.68,.08),rampWarn*.88);
+    base=mix(base,vec3(.02,.96,.83),gateStripe*.75);
+    // Slalom kerbs & yellow bowl apron line
+    float kerbK=abs(coord.x)-(6.8-.35);
+    if(slalom>.01&&kerbK>0.)base=mix(base,mod(floor(d*.6),2.)<.5?vec3(.9,.12,.14):vec3(.92,.92,.90),slalom*.85);
+    float bowlLine=1.-smoothstep(.08,.16,abs(coord.x+6.2));
+    base=mix(base,vec3(.96,.78,.12),bankOval*bowlLine*.85);
+    // Checkered finish at 4800m
+    if(d>4795.&&d<4805.){
+      float blk=.5+.5*clamp(sin((coord.x+.17)*9.1)*12.,-1.,1.)*clamp(cos((d-4800.)*9.1)*12.,-1.,1.);
+      base=mix(base,mix(vec3(.06,.06,.07),vec3(.92,.91,.88),blk),.9);
+    }
+  }
   float occlusion=1.-.44*smoothstep(3.96,4.588,lane)-.109*shoulder;
   float ao;
   vec3 artificial=localLight(P,playerPos,playerDir,brakePower,max(inside,lampsOn),grain,lampOutput[0],ao);
@@ -236,7 +279,7 @@ void main(){
   vec3 env=textureLod(mirrorMap,clamp(uvRefl,.002,.998),lod).rgb;
   float valid=smoothstep(0.,.04,min(min(uvRefl.x,uvRefl.y),min(1.-uvRefl.x,1.-uvRefl.y)));
   float reflectivity=(.033+fres*.316)*moisture+(.31+.36*fres)*puddle+.036*fres;
-  reflectivity*=(1.-lines*.34)*smoothstep(0.,.135,damp);
+  reflectivity*=(1.-lines*.34)*smoothstep(0.,.135,max(damp,testCourse>.5?wet:0.));
   reflectivity*=valid*(1.-.61*shoulder)*(1.-smoothstep(75.,201.,dist));
   vec3 c=base*(amb+sunColor*shadow+artificial*.84)*occlusion;
   c=mix(c,env,reflectivity);

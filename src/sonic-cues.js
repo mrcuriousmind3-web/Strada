@@ -394,6 +394,12 @@ export class AcousticCues{
       case 'start':
         this.contact('engage',.131,.003,-.092,.94)
         break
+      case 'land':{
+        const lv=smooth(1.5,14,data?.impact||4)
+        this.contact('thud',.18+.36*lv,0,0,.84+.12*this.rng())
+        this.contact('joint',.12+.22*lv,.008,0,.92)
+        break
+      }
       default:this.menu(action,track)
     }
   }
