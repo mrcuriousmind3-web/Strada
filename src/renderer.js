@@ -55,7 +55,8 @@ import {loadStella} from './stella.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
-import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'
+import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,isTestSite} from './route.js'
+import {TestSiteArena} from './test-site.js'
 
 const V=T.Vector3, M=T.Matrix4
 const defaultViews=[
@@ -188,6 +189,9 @@ export class Renderer {
     this.landscape.configure(this.view)
     this.riva=new Riva(habitat,this.u,coast)
     this.guides=new HorizonGuides(this.scene)
+    this.testSite=new TestSiteArena()
+    this.scene.add(this.testSite.root)
+    if(isTestSite()){this.testSite.ensureBuilt();this.testSite.root.visible=true}
     this.racingLine=true
     this.colorblind=0
     this.reducedMotion=false
@@ -215,6 +219,21 @@ export class Renderer {
     this.resize()
     this.stream(0,true)
     notify()
+  }
+  setCourse(id){
+    const test=id==='test-site'
+    this.landscape?.setCourse(test?'test-site':'passo')
+    for(const [k,g] of this.chunks){this.chunks.delete(k);release(g)}
+    this.bands.sync(this.chunks,0,0)
+    this.index=undefined
+    if(this.testSite){
+      if(test)this.testSite.ensureBuilt()
+      this.testSite.root.visible=test
+    }
+    for(const part of [this.villages,this.bridges,this.tunnels,this.basin,this.forte,this.wings,this.porto,this.stella,this.funivia,this.cascade,this.observatory,this.timing,this.crinale,this.riva,this.ivy,this.sprigs,this.understory]){
+      if(part?.root)part.root.visible=!test
+    }
+    this.force=true
   }
   model(id){
     if(this.data[id])return Promise.resolve(this.data[id])
@@ -365,8 +384,8 @@ export class Renderer {
   updateCar(s,shutter=false){
     const {d,l,vel}=s
     const a=heading(d)+(s.yaw||0)
-    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
-    this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
+    this.car.position.copy(roadPoint(d,l,(s.airY||0)-.00117*l*l+.009))
+    this.car.rotation.set(Math.atan(grade(d))+(s.airPitch||0),-a,Math.atan(bank(d)),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.rig.style==='night'?1:0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     this.car.updateFlames?.(s.boostLevel||0,s.boostBurst||0,s.time||0)
@@ -436,8 +455,8 @@ export class Renderer {
         cars.set(t,car)
       }
       const a=heading(t.d)+(t.sign<0?Math.PI:0)+t.yaw
-      roadPoint(t.d,t.l,-.00117*t.l*t.l+.009,car.position)
-      car.rotation.set(Math.atan(grade(t.d))*t.sign,-a,Math.atan(bank(t.d))*t.sign,'YXZ')
+      roadPoint(t.d,t.l,(t.airY||0)-.00117*t.l*t.l+.009,car.position)
+      car.rotation.set(Math.atan(grade(t.d))*t.sign+(t.airPitch||0),-a,Math.atan(bank(t.d))*t.sign,'YXZ')
       if(!car.data.lite){
         car.params.playerPos.value.copy(car.position)
         car.params.playerDir.value.set(Math.sin(a),0,-Math.cos(a))
@@ -497,7 +516,7 @@ export class Renderer {
       cam.position.y+=y-g*z+(s.shake||0)
       const boostFov=this.reducedMotion?0:(s.boostLevel||0)*7.5
       cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6+boostFov
-      cam.rotation.set(Math.atan(g)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*.48,'YXZ')
+      cam.rotation.set(Math.atan(g)-v.tilt+(s.pitch||0)*.32+(s.airPitch||0)*.28,-da,(s.camRoll||0)+bank(d)*.48,'YXZ')
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.u.eyePos.value.copy(cam.position)
@@ -597,19 +616,22 @@ export class Renderer {
   draw(s,time,orbit,still=false){
     this.r.info.reset()
     const d=s.d
+    const testMode=isTestSite()
     this.stream(d)
     this.barriers.apply(s.rails,this.chunks,this.index)
     this.rig.update(d,time)
     this.u.timedRun.value=Number(!!(s.racing||s.competing))
-    this.forte.update(d,time)
-    this.cascade.update(d,this.nature.density)
-    this.observatory.update(d,time)
-    this.timing.update(s)
-    this.porto.update(d,time)
-    this.wings.update(d,time)
-    this.villages.update(d)
-    this.funivia.update(d,time)
-    this.stella.update(d,time)
+    if(!testMode){
+      this.forte.update(d,time)
+      this.cascade.update(d,this.nature.density)
+      this.observatory.update(d,time)
+      this.timing.update(s)
+      this.porto.update(d,time)
+      this.wings.update(d,time)
+      this.villages.update(d)
+      this.funivia.update(d,time)
+      this.stella.update(d,time)
+    }
     const shutter=this.motion&&!still&&!orbit
     this.updateCar(s,shutter)
     this.cockpit.depthEnabled=this.cabinDepth!==false&&this.adaptive&&!still&&!orbit
@@ -626,26 +648,28 @@ export class Renderer {
     collectLamps(this.u.lampOutput.value,this.car,this.localCars,this.reflector)
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident
-    this.crinale.update(d,this.view,around)
-    this.bridges.update(d,this.view,around)
-    this.tunnels.update(d,this.view,around)
+    if(!testMode){
+      this.crinale.update(d,this.view,around)
+      this.bridges.update(d,this.view,around)
+      this.tunnels.update(d,this.view,around)
+    }
     this.nature.populate(d,this.force,around,this.cockpit.root.visible,this.camera)
     this.soil.update(this.landscape,d)
-    const lush=this.view!==profiles[1]&&!(this.adaptive&&this.scale<.64)
+    const lush=!testMode&&this.view!==profiles[1]&&!(this.adaptive&&this.scale<.64)
     this.ivy.root.visible=this.sprigs.root.visible=lush
     if(lush){
       this.ivy.update(this.nature,d,around)
       this.sprigs.update(this.nature,around,this.force)
     }
-    const showUnder=!(this.adaptive&&this.scale<.46)
+    const showUnder=!testMode&&!(this.adaptive&&this.scale<.46)
     this.understory.root.visible=showUnder
     if(showUnder)this.understory.update(this.nature,around,this.force,this.camera)
-    this.riva.update(this.nature,around,this.force,this.camera)
+    if(!testMode)this.riva.update(this.nature,around,this.force,this.camera)
     const request=this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force,still||!!orbit)
     this.sunCache.advance(this.u,d,this.u.clock.value,!!request)
     if(request)this.shadow(request)
     const lite=this.view===profiles[1]||(this.adaptive&&this.scale<.72)
-    if(this.force||!lite||(this.frame%3===0)){
+    if(!testMode&&(this.force||!lite||(this.frame%3===0))){
       this.basin.update(this.r,this.camera,this.force||this.prevView!==this.camIndex,!!orbit,this.view)
     }
     // Puddles keep their world-space projection between refreshes.
