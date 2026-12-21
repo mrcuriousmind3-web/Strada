@@ -1,4 +1,4 @@
-import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
+import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK,courseLength,getCourse} from './route.js'
 
 const TAU=Math.PI*2
 const gold='#ffc353'
@@ -33,15 +33,16 @@ export function compass(canvas,chart){
   lens.addColorStop(0,rgb(17,25,30,.52));lens.addColorStop(.544,rgb(17,24,28,.46));lens.addColorStop(1,rgb(9,15,19,.68))
   const bezel=c.createLinearGradient(22,0,153,196)
   bezel.addColorStop(0,'#fffdf4cb');bezel.addColorStop(.43,'#fffefa5d');bezel.addColorStop(1,'#e1e9ed48')
-  let index,track
+  let index,track,courseKey
   return (s,k)=>{
     const d=s.d,pos=roadPoint(d,s.l),a=heading(d)+s.camYaw*.42
+    const len=courseLength(),ck=getCourse()
     const scale=.374-.093*clamp(Math.abs(s.vel)/66,0,1)
     const rc=Math.cos(a),rs=Math.sin(a)
     const tile=Math.floor(d/CHUNK)
-    if(tile!==index){
-      index=tile
-      track=routeRibbon(tile*CHUNK-478,Math.min(LENGTH,(tile+1)*CHUNK+772))
+    if(tile!==index||courseKey!==ck){
+      index=tile;courseKey=ck
+      track=routeRibbon(tile*CHUNK-478,Math.min(len,(tile+1)*CHUNK+772))
     }
     const projection=(at,l=0)=>{
       const p=roadPoint(at,l)
@@ -62,12 +63,12 @@ export function compass(canvas,chart){
     c.beginPath()
     for(let i=0;i<111;i++){
       const t=d+i*5
-      if(t>=LENGTH)break
+      if(t>=len)break
       const [x,y]=projection(t)
       c.lineTo(x,y)
       if(y< -135)break
     }
-    if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
+    if(len-d<558)c.lineTo(...projection(len))
     c.lineWidth=4.73;c.strokeStyle=gold;c.stroke()
     c.lineWidth=1.98;c.strokeStyle='#ffdf86';c.stroke()
     for(const t of s.nearby){
@@ -86,7 +87,7 @@ export function compass(canvas,chart){
       const [x,y]=projection(k)
       c.save();c.translate(x,y);c.rotate(Math.PI/4)
       c.fillStyle='#11191e';c.fillRect(-6,-6,12,12)
-      c.fillStyle=k===LENGTH?'white':gold;c.fillRect(-4.4,-4.4,8.8,8.8)
+      c.fillStyle=k===len?'white':gold;c.fillRect(-4.4,-4.4,8.8,8.8)
       c.fillStyle='#11191e';c.fillRect(-1.9,-1.9,3.8,3.8)
       c.restore()
     }

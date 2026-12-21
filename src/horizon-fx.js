@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { roadPoint, curve, heading, clamp, LENGTH } from './route.js'
+import { roadPoint, curve, heading, clamp, LENGTH, courseLength, isTestSite, surfaceAt } from './route.js'
 
 // Colorblind-safe palettes for the Forza-style dynamic racing / braking line
 const PALETTES = [
@@ -91,7 +91,8 @@ export class HorizonGuides {
   update(s, enabled = true, paletteIndex = 0) {
     this.enabled = enabled
     this.palette = paletteIndex
-    const endD = s.courseEnd ?? LENGTH
+    const endD = s.courseEnd ?? courseLength()
+    const testSite = isTestSite()
 
     // Show Finish Festival Arch when within 750 m
     if (Math.abs(endD - s.d) < 750) {
@@ -148,10 +149,12 @@ export class HorizonGuides {
 
       const lA = lane0 - halfW, rA = lane0 + halfW
       const lB = lane1 - halfW, rB = lane1 + halfW
-      roadPoint(d0, lA, 0.065, pA); const x0l = pA.x, y0l = pA.y, z0l = pA.z
-      roadPoint(d0, rA, 0.065, pB); const x0r = pB.x, y0r = pB.y, z0r = pB.z
-      roadPoint(d1, lB, 0.065, pA); const x1l = pA.x, y1l = pA.y, z1l = pA.z
-      roadPoint(d1, rB, 0.065, pB); const x1r = pB.x, y1r = pB.y, z1r = pB.z
+      const yA = (testSite ? surfaceAt(d0, lane0).rampY : 0) + 0.065
+      const yB = (testSite ? surfaceAt(d1, lane1).rampY : 0) + 0.065
+      roadPoint(d0, lA, yA, pA); const x0l = pA.x, y0l = pA.y, z0l = pA.z
+      roadPoint(d0, rA, yA, pB); const x0r = pB.x, y0r = pB.y, z0r = pB.z
+      roadPoint(d1, lB, yB, pA); const x1l = pA.x, y1l = pA.y, z1l = pA.z
+      roadPoint(d1, rB, yB, pB); const x1r = pB.x, y1r = pB.y, z1r = pB.z
 
       const verts = [
         [x0l, y0l, z0l], [x0r, y0r, z0r], [x1r, y1r, z1r],

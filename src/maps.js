@@ -110,6 +110,25 @@ export const MAPS = [
     medals: [82, 98, 118],
     xpReward: 2200,
     crReward: 16000
+  },
+  {
+    id: 'test-site',
+    name: 'Tachyon Test Site',
+    subtitle: 'Proving Grounds',
+    region: 'Ramps · Ice Slide · Off-Road · Bank',
+    start: 0,
+    end: 4800,
+    sky: 1,      // Afternoon clear daylight
+    weather: 3,  // Dry crisp surface
+    difficultyLabel: 'All Tests',
+    accent: '#00f5d4',
+    badge: '4.8 KM · LAB',
+    plate: '/plates/3.webp',
+    noDefaultSpawn: true,
+    description: 'Dedicated proving grounds with launch & tabletop ramps, wet skidpad, zero-grip ice sheet, split-μ strip, washboard bumps, dirt moguls, slalom, hill climb & high-banked speed bowl.',
+    medals: [68, 84, 106],
+    xpReward: 2500,
+    crReward: 18000
   }
 ]
 

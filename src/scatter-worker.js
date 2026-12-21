@@ -1,6 +1,6 @@
 import {scatter} from './scatter.js'
 import {roadData} from './road.js'
-import {CHUNK} from './route.js'
+import {CHUNK,setCourse} from './route.js'
 import {casters,soilTile} from './soil.js'
 
 const supports=new Map()
@@ -9,7 +9,12 @@ function keep(index,items){
   return supports.get(index)
 }
 
-if(typeof self!=='undefined')self.onmessage=({data:{kind,index}})=>{
+if(typeof self!=='undefined')self.onmessage=({data:{kind,index,id}})=>{
+  if(kind==='course'){
+    setCourse(id)
+    supports.clear()
+    return
+  }
   if(kind==='soil'){
     const data=soilTile(index,k=>supports.get(k)??keep(k,scatter(k)))
     self.postMessage({kind,index,data},[data.pixels.buffer])

@@ -1,4 +1,4 @@
-import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
+import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges,isTestSite} from './route.js'
 import {cuts} from './scatter.js'
 
 const {min,max,ceil,sign}=Math
@@ -68,6 +68,11 @@ function chartPaths(data){
 export class Chart{
   tiles=new Map()
   structures=[]
+  resetCourse(){
+    this.tiles.clear()
+    this.last=this.end=undefined
+    this.water=null
+  }
   attach(game){
     this.structures=[]
     for(const {d,l,depth,width} of game.villages?.plots??[]){
@@ -88,6 +93,20 @@ export class Chart{
     }
   }
   paint(c,d,pos,a,scale){
+    if(isTestSite()){
+      c.save()
+      c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
+      const step=50,gx=Math.floor(pos.x/step)*step,gz=Math.floor(pos.z/step)*step
+      c.strokeStyle='rgba(0,245,212,.14)';c.lineWidth=.8/scale
+      c.beginPath()
+      for(let k=-600;k<=600;k+=step){
+        c.moveTo(gx+k,gz-600);c.lineTo(gx+k,gz+600)
+        c.moveTo(gx-600,gz+k);c.lineTo(gx+600,gz+k)
+      }
+      c.stroke()
+      c.restore()
+      return
+    }
     const lo=Math.floor((d-512)/CHUNK),hi=Math.floor((d+744)/CHUNK)
     if(this.last!==lo||this.end!==hi){
       this.last=lo;this.end=hi

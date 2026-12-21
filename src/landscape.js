@@ -2,7 +2,7 @@ import * as WorkerModule from './scatter-worker.js?worker&inline'
 import {scatter} from './scatter.js'
 import {roadData} from './road.js'
 import {soilTile,casters} from './soil.js'
-import {CHUNK} from './route.js'
+import {CHUNK,setCourse as setRouteCourse} from './route.js'
 
 // A single worker for both the roadway and its vegetation. One packet in
 // flight keeps the queue bounded when drivers jump between distant sectors.
@@ -26,6 +26,12 @@ export class Landscape {
   ahead=13
   forest=9
   rear=7
+  setCourse(id){
+    setRouteCourse(id)
+    this.road.clear();this.grove.clear();this.soil.clear()
+    this.at=undefined;this.next=[];this.busy=false
+    this.worker?.postMessage({kind:'course',id})
+  }
   configure(view){
     const road=Math.min(19,view.road+3)
     const forest=Math.min(19,2+Math.ceil((view.forest+14)/CHUNK))
