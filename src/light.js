@@ -3,7 +3,7 @@ import {lampField} from './lamp-field.js'
 import {climate} from './climate.js'
 import {materialImage} from './surface-images.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
+import {mix,smooth,tunnels,ranges,tunnelShade,isTestSite} from './route.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
 export async function fetchMaps(names,onLoad,images){
@@ -32,7 +32,7 @@ export class LightRig {
       clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
       eyePos:U(V()),playerPos:U(V()),playerDir:U(V()), brakePower:U(0),lampsOn:U(0),wind:U(0),
-      lampOutput:U(lampField()),
+      lampOutput:U(lampField()),testCourse:U(0),
       cars:U(Array.from({length:6},()=>new T.Vector4(1e4,0,1e4,0))),
       axes:U(Array.from({length:6},()=>V(0,0,-1))),
     }
@@ -76,7 +76,9 @@ export class LightRig {
     u.under.value=tunnelShade(d)
     u.odometer.value=d
     const tunnel=ranges(d,tunnels,281)
+    u.tunnelHue.value.fromArray([1,1,1])
     if(tunnel)u.tunnelHue.value.fromArray(tunnelLampColors[tunnels.indexOf(tunnel)])
+    u.testCourse.value=isTestSite()?1:0
     u.rangeShift.value=d*.000079
   }
 }
@@ -98,7 +100,7 @@ uniform mat4 shadeLastVP;
 uniform float shadeHistory;
 uniform sampler2D fields;
 uniform mat4 shadeVP;
-uniform float shadePixel,passId,dusk,clock,rangeShift,under,sight,forest,rainCloud;
+uniform float shadePixel,passId,dusk,clock,rangeShift,under,sight,forest,rainCloud,testCourse;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 vec3 safeNorm(vec3 x){return x*inversesqrt(max(1.e-8,dot(x,x)));}

@@ -2,7 +2,7 @@ import {climate} from './climate.js'
 import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
 import {lineup,paint} from './motor.js'
-import {LENGTH,clamp,curve,smooth} from './route.js'
+import {courseLength,clamp,curve,smooth} from './route.js'
 
 const {abs,cos,sin,max,min,sign,sqrt}=Math
 export const difficultyNames=['Club','Pro']
@@ -264,7 +264,7 @@ function runOff(t,dt){
   t.yaw=damp(t.yaw,0,3.6,dt)
   t.roll=damp(t.roll,0,5.2,dt)
   t.steer=damp(t.steer,0,5.2,dt)
-  if(t.d>LENGTH+68)t.active=false
+  if(t.d>courseLength()+68)t.active=false
 }
 
 function visible(s){
@@ -311,7 +311,7 @@ export function stepRace(s,dt){
   visible(s)
 }
 
-function crossing(body,from,start,dt,endD=LENGTH){
+function crossing(body,from,start,dt,endD=courseLength()){
   const speed=max(.01,leadingSpeed(body)/(1-body.l*curve(from)))
   return start+clamp((endD-from)/speed,0,dt)
 }
@@ -325,7 +325,7 @@ function byPlace(a,b){
   return b.d-a.d||a.grid-b.grid
 }
 function standings(s){
-  const r=s.race,order=r.order,endD=s.courseEnd??LENGTH
+  const r=s.race,order=r.order,endD=s.courseEnd??courseLength()
   for(const row of order)row.d=row.finishTime==null?clamp((row.car||s).d,0,endD):endD
   order.sort(byPlace)
   for(let i=0;i<order.length;i++)order[i].place=i+1
@@ -339,7 +339,7 @@ function standings(s){
 // Commit the standings only after resolving the player and barrier
 // impulses, so a last-metre contact is reflected in the result.
 export function scoreRace(s,before,dt){
-  const r=s.race,order=r.order,endD=s.courseEnd??LENGTH
+  const r=s.race,order=r.order,endD=s.courseEnd??courseLength()
   for(const row of order){
     const t=row.car||s
     if(row.finishTime!=null)continue

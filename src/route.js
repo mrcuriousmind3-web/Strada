@@ -1,8 +1,20 @@
 import {Vector3, MathUtils} from 'three'
+import {TEST_LENGTH, TEST_STAGE, TEST_SECTIONS, TEST_FINISH_NAME, testHeading, testGrade, testAltitude, testCurve, testBank, testRoadPoint, testTerrainHeight, testWidth, testSurfaceAt} from './test-site.js'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
 export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
+let activeCourse='passo'
+export function setCourse(id='passo'){activeCourse=id==='test-site'?'test-site':'passo'}
+export function getCourse(){return activeCourse}
+export function isTestSite(){return activeCourse==='test-site'}
+export function courseLength(){return isTestSite()?TEST_LENGTH:LENGTH}
+export function courseStageLen(){return isTestSite()?TEST_STAGE:STAGE}
+export function courseSections(){return isTestSite()?TEST_SECTIONS:sections}
+export function courseFinishName(){return isTestSite()?TEST_FINISH_NAME:finishName}
+export function courseStageAt(d){const secs=courseSections();return clamp(Math.floor(d/courseStageLen()),0,secs.length-1)}
+export function courseWidth(d){return isTestSite()?testWidth(d):PAVE}
+export function surfaceAt(d,l){return isTestSite()?testSurfaceAt(d,l):{rampY:0,slope:0,grip:1,drag:0,bump:0,zone:0}}
 export const sections=[
   {name:'Lago di Sera',label:'Lakeside',start:0},
   {name:'Bosco Verde',label:'Old forest',start:4000},
@@ -18,6 +30,7 @@ export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112
 export const creeks=[[3720,4676],[4968,5264]]
 export const forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
 export const ranges=(d,arr,pad=0)=>{
+  if(activeCourse==='test-site'&&(arr===tunnels||arr===bridges||arr===towns||arr===creeks||arr===forests))return null
   for(let i=0;i<arr.length;i++){
     const a=arr[i]
     if(d<a[0]-pad)return null
@@ -113,8 +126,13 @@ function buildPath(){
 }
 buildPath()
 const get=(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
-export const heading=d=>get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
+export const heading=d=>activeCourse==='test-site'?testHeading(d):get(A,d),
+  grade=d=>activeCourse==='test-site'?testGrade(d):get(S,d),
+  altitude=d=>activeCourse==='test-site'?testAltitude(d):get(Y,d),
+  curve=d=>activeCourse==='test-site'?testCurve(d):get(K,d),
+  bank=d=>activeCourse==='test-site'?testBank(d):get(B,d)
 export function roadPoint(d,l=0,h=0,target=new Vector3()){
+  if(activeCourse==='test-site')return testRoadPoint(d,l,h,target)
   const a=heading(d)
   return target.set(get(X,d)+l*Math.cos(a),get(Y,d)+h+l*bank(d),get(Z,d)+l*Math.sin(a))
 }
@@ -145,6 +163,7 @@ export function drift(d,l){
   return (.023+.287*smooth(-.223,.794,pile))*line*verge
 }
 export function terrainHeight(d,l){
+  if(activeCourse==='test-site')return testTerrainHeight(d,l)
   if(l< -32){
     // Continue the road section down to the actual water level. The old
     // profile resumed climbing offshore and was cut off at a constant
@@ -235,6 +254,7 @@ export function groundPoint(d,l,h=0){
   return v
 }
 export function tunnelShade(d){
+  if(activeCourse==='test-site')return 0
   const m=ranges(d,tunnels,9)
   return m?smooth(-7,9,Math.min(d-m[0],m[1]-d)):0
 }

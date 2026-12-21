@@ -9,7 +9,8 @@ import {signAt} from './sign-sites.js'
 import {erect,finishKit} from './placards.js'
 import {cuts} from './scatter.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'
+import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp,isTestSite} from './route.js'
+import {testWidth,testRoadDisplacement} from './test-site.js'
 
 const V=T.Vector3
 const zinc=[.302,.314,.322], black=[.071,.068,.064], concrete=[.507,.478,.421], dark=[.137,.148,.157]
@@ -209,7 +210,67 @@ function joinBanks(packet,start,end){
   }
 }
 
+function testRoadData(start){
+  const end=start+CHUNK
+  const b=new Batch(),hill=new Batch(),road=new Batch()
+  b.contour=[]
+  const fracs=[-1,-0.92,-0.55,0,0.55,0.92,1]
+  for(let d=start;d<=end;d+=2){
+    const w=testWidth(d)+0.35
+    for(let i=0;i<7;i++){
+      const l=fracs[i]*w
+      const y=testRoadDisplacement(d,l)-0.0004*l*l
+      const idx=road.vertex(roadPoint(d,l,y),l,d,black)
+      if(i&&d>start)road.quad(idx-8,idx-7,idx,idx-1)
+    }
+  }
+  for(const s of [-1,1]){
+    const offsets=cuts.slice()
+    if(s<0)offsets.reverse()
+    for(let d=start;d<=end;d+=2){
+      const extra=Math.max(0,testWidth(d)-PAVE+0.35)
+      for(let i=0;i<offsets.length;i++){
+        const l=s*(offsets[i]+extra)
+        const index=hill.vertex(groundPoint(d,l),l,d,[0,0,0])
+        if(i&&d>start)hill.quad(index-offsets.length-1,index-offsets.length,index,index-1)
+      }
+    }
+  }
+  // Low concrete Proving Ground retaining walls along outer edges
+  for(let d=start;d<end;d+=2){
+    const w0=testWidth(d)+0.35,w1=testWidth(d+2)+0.35
+    for(const s of [-1,1]){
+      const f0=s*w0,f1=s*w1
+      const cA=roadPoint(d,f0,-0.04),cB=roadPoint(d,f0,0.68),cC=roadPoint(d+2,f1,0.68),cD=roadPoint(d+2,f1,-0.04)
+      b.face(cA,cB,cC,cD,concrete)
+      const tA=roadPoint(d,f0,0.68),tB=roadPoint(d,f0+s*0.24,0.68),tC=roadPoint(d+2,f1+s*0.24,0.68),tD=roadPoint(d+2,f1,0.68)
+      b.face(tA,tB,tC,tD,d%12===0?[0.0,0.85,0.75]:concrete)
+    }
+  }
+  const res=[]
+  const rp=road.packet()
+  if(rp){
+    const {uv:ruv,normal:rn}=rp
+    const pa=new V(),pb=new V(),la=new V(),lb=new V()
+    for(let i=0;i<ruv.length;i+=2){
+      const l=ruv[i],d=ruv[i+1]
+      roadPoint(d-1,l,testRoadDisplacement(d-1,l)-0.0004*l*l,pa)
+      roadPoint(d+1,l,testRoadDisplacement(d+1,l)-0.0004*l*l,pb)
+      roadPoint(d,l-0.4,testRoadDisplacement(d,l-0.4)-0.0004*(l-0.4)**2,la)
+      roadPoint(d,l+0.4,testRoadDisplacement(d,l+0.4)-0.0004*(l+0.4)**2,lb)
+      pb.sub(pa);lb.sub(la);lb.cross(pb).normalize().toArray(rn,i*1.5)
+    }
+    res.push({name:'road',packet:rp})
+  }
+  const hp=hill.packet()
+  if(hp)res.push({name:'hill',packet:hp})
+  const bp=finishWorks(b)
+  if(bp)res.push({name:'hard',packet:bp})
+  return res
+}
+
 export function roadData(start){
+  if(isTestSite())return testRoadData(start)
   const end=start+CHUNK
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
