@@ -1,0 +1,31 @@
+name: Unpack New Cars (Skymaster Remastered & Devel Sixteen)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'art/.cars_stage/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unpack and verify SHA-256 of 9.car, 9-lite.car, 10.car, 10-lite.car
+        run: node art/.cars_stage/unpack.mjs
+      - name: Commit binaries and remove staging dir
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/cars/9.car public/models/cars/9-lite.car public/models/cars/10.car public/models/cars/10-lite.car
+          git rm -rf art/.cars_stage
+          git commit -m "Add Skymaster Remastered & Devel Sixteen STR1 models (9/10.car & lite)"
+          git push origin main

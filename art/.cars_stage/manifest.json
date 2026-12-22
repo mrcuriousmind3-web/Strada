@@ -1,0 +1,35 @@
+{
+  "chunks": 10,
+  "spec9": {
+    "offset": 0.92,
+    "radius": 0.34,
+    "frontRadius": 0.34,
+    "rear": 1.48,
+    "front": -1.48,
+    "tail": 2.52
+  },
+  "spec10": {
+    "offset": 0.8868,
+    "radius": 0.3566,
+    "frontRadius": 0.3566,
+    "rear": 1.56,
+    "front": 1.4425,
+    "tail": 2.5
+  },
+  "blobShas": {
+    "c0.txt": "6441b79d0a846872f61a26d206d5fad218871f89",
+    "c1.txt": "23da41c068823f06887be5b1c8a4ced777368100",
+    "c2.txt": "fa1aed560d26ef7b47b17c18f88e5c0ac153d939",
+    "c3.txt": "9395cbe7dfcc81613ab3803223384bc9102cb5af",
+    "c4.txt": "2c9c79838316c1333de531417127aaca93bd31cd",
+    "c5.txt": "f10bda462456910780cbe5064d81c9eca2b52a56",
+    "c6.txt": "ffd977857e7760d6d74011eb7d272fe3fb4ba118",
+    "c7.txt": "5f87d27955409115ee3127aa11321a24fd762b11",
+    "c8.txt": "fd78412d3447f95eac0a4c07ca96b346b951e129",
+    "c9.txt": "c8ba911cab0b07a605c4f1b0c47fd675c17c51d8"
+  },
+  "sha9": "42e6425be4613d0f69354581fb7b8ceb6a21cb316427a10fb560ff0c0d48c195",
+  "sha9L": "22442e44228d1919778424701b17ea21c46e61164077a09721e98005ec7d914d",
+  "sha10": "3e4ef5b0d70082ae1be288c8f60e78a023add79a901df12dc4c06335a0929533",
+  "sha10L": "a79a299910b5051c8f4f73a6447072d5e18f17f944d2321d9090f8a458375dd4"
+}
