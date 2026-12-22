@@ -1,7 +1,8 @@
 {
   "name": "veloce-desktop",
-  "version": "2.1.0",
-  "description": "VELOCE — Forza-inspired Windows desktop racing app with auto-updates, Career progression, Telemetry, and offline 3D engine.",
+  "version": "5.0.0",
+  "type": "module",
+  "description": "VELOCE v5.0 Windows Edition — Forza-inspired desktop racing app with Web Audio engine, Career, Tuning, Liveries, Reflection Physics, Rewind, Photo Mode, Telemetry Graphs, Leaderboards, and Auto-Updates.",
   "main": "main.cjs",
   "private": true,
   "author": "VELOCE Racing",

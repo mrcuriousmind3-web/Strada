@@ -14,8 +14,16 @@ if (!fs.existsSync(ROOT_DIST)) {
 fs.rmSync(APP_DIR, { recursive: true, force: true })
 fs.cpSync(ROOT_DIST, APP_DIR, { recursive: true })
 
-fs.copyFileSync(path.join(DESKTOP_DIR, 'forza-features.js'), path.join(APP_DIR, 'forza-features.js'))
-fs.copyFileSync(path.join(DESKTOP_DIR, 'forza-features.css'), path.join(APP_DIR, 'forza-features.css'))
+for (const asset of [
+  'forza-features.js',
+  'forza-features.css',
+  'audio-engine.js',
+  'cars-pack.js',
+  'physics-fx.js',
+  'horizon-suite.js'
+]) {
+  fs.copyFileSync(path.join(DESKTOP_DIR, asset), path.join(APP_DIR, asset))
+}
 
 const indexPath = path.join(APP_DIR, 'index.html')
 let html = fs.readFileSync(indexPath, 'utf8')
@@ -27,4 +35,4 @@ if (!html.includes('forza-features.js')) {
 }
 fs.writeFileSync(indexPath, html, 'utf8')
 
-console.log(`Prepared Electron app bundle at ${APP_DIR} with Forza desktop features injected.`)
+console.log(`Prepared VELOCE v5.0 Electron app bundle at ${APP_DIR} with all desktop modules injected.`)
