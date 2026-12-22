@@ -15,9 +15,9 @@ import { resolutionPlan } from '../src/driving-resolution.js'
 import { outputExtent } from '../src/reconstruct.js'
 import { frameRates, FramePacer } from '../src/pacing.js'
 
-test('Veloce garage has 9 distinct Forza-class cars including RAESR Tachyon Tartarus', () => {
-  assert.equal(extendedLineup.length, 9)
-  assert.equal(extendedSetup.length, 9)
+test('Veloce garage has 11 distinct Forza-class cars including RAESR, Skymaster Remastered, and Devel Sixteen', () => {
+  assert.equal(extendedLineup.length, 11)
+  assert.equal(extendedSetup.length, 11)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const meshes = new Set()
   extendedLineup.forEach((car, i) => {
@@ -36,12 +36,21 @@ test('Veloce garage has 9 distinct Forza-class cars including RAESR Tachyon Tart
   assert.equal(raesr.name, 'Tachyon Tartarus')
   assert.equal(raesr.cls, 'X')
   assert.equal(raesr.meshPath, './models/cars/8')
-  for (const variant of ['8.car', '8-lite.car']) {
+  for (const variant of ['8.car', '8-lite.car', '9.car', '9-lite.car', '10.car', '10-lite.car']) {
     const filePath = path.join(root, 'public', 'models', 'cars', variant)
     const buf = fs.readFileSync(filePath)
     assert.equal(buf.toString('ascii', 0, 4), 'STR1', `${variant} has STR1 header`)
     assert.ok(buf.byteLength > 10000, `${variant} has binary geometry (${buf.byteLength} bytes)`)
   }
+  assert.ok(raesr.grip >= 1.4, 'RAESR handling boosted')
+  const skymaster = extendedLineup[9]
+  assert.equal(skymaster.name, 'Skymaster Remastered')
+  assert.ok(skymaster.hoverHeight > 0.15 && skymaster.hoverHeight < 0.5, 'Skymaster floats slightly')
+  assert.ok(skymaster.grip >= 1.4, 'Skymaster has great handling')
+  const devel = extendedLineup[10]
+  assert.equal(devel.name, 'Devel Sixteen')
+  assert.ok(devel.speed >= 430, 'Devel Sixteen has extreme speed')
+  assert.ok(devel.grip < 1.1, 'Devel Sixteen has mid handling')
 })
 
 test('Veloce maps include Midnight run and opt-in Test Site Proving Grounds', () => {
