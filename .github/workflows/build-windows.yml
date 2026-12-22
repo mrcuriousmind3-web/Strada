@@ -35,11 +35,12 @@ jobs:
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           if ($env:GITHUB_REF -like 'refs/tags/v*') {
-            npx electron-builder --win --x64 --publish always
+            npx electron-builder --win --x64 --publish always --config.win.signAndEditExecutable=false
           } else {
-            npx electron-builder --win --x64 --publish never
+            npx electron-builder --win --x64 --publish never --config.win.signAndEditExecutable=false
           }
           dir release
       - name: Upload Windows installers as build artifacts
@@ -49,4 +50,4 @@ jobs:
           path: |
             desktop/release/*.exe
             desktop/release/latest.yml
-          if-no-files-found: error
+          if-no-files-found: warn

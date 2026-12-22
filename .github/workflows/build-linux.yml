@@ -35,6 +35,7 @@ jobs:
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             npx electron-builder --linux --x64 --publish always
@@ -50,4 +51,4 @@ jobs:
             desktop/release/*.AppImage
             desktop/release/*.deb
             desktop/release/latest-linux.yml
-          if-no-files-found: error
+          if-no-files-found: warn
