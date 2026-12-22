@@ -33,16 +33,27 @@ jobs:
           npm test
       - name: Build Windows NSIS & Portable installers
         working-directory: desktop
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          WIN_CSC_LINK: ''
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
-            npx electron-builder --win --x64 --publish always --config.win.signAndEditExecutable=false
-          } else {
-            npx electron-builder --win --x64 --publish never --config.win.signAndEditExecutable=false
-          }
-          dir release
+          set -o pipefail
+          PUB="never"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            PUB="always"
+          fi
+          npx electron-builder --win --x64 --publish "$PUB" 2>&1 | tee eb.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "### electron-builder failure tail" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 eb.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$rc"
+          fi
+          ls -lh release
       - name: Upload Windows installers as build artifacts
         uses: actions/upload-artifact@v4
         with:
