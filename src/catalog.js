@@ -1,7 +1,6 @@
-// Extended Veloce 8-car catalog. Indices 0, 1, 2 use original Verona models
+// Extended Veloce 11-car catalog. Indices 0, 1, 2 use original Verona models
 // (art/Verona.blend -> public/models/{0,1,2}.car). Indices 3..7 are 5 brand-new
-// custom 3D cars built in Blender (art/veloce_cars.py -> art/cars/*.blend +
-// art/VeloceFleet.blend -> public/models/cars/{3..7}{,-lite}.car).
+// custom 3D cars built in Blender. Indices 8..10 are imported GLB hypercars.
 
 export const PI_CLASSES = {
   X:  { label: 'X',  color: '#34e6a3', bg: 'rgba(52,230,163,.16)' },
@@ -106,10 +105,32 @@ export const extendedLineup = [
     meshPath: './models/cars/8', blendPath: 'art/cars/raesr-tachyon-tartarus.glb',
     pi: 999, cls: 'X', aeroKit: 'none',
     exhaustOffsets: [[-0.44, 0.36, 2.38], [-0.22, 0.36, 2.38], [0.22, 0.36, 2.38], [0.44, 0.36, 2.38]],
-    power: 1250, weight: 1338, speed: 396, grip: 1.34, edge: 1.057, tint: 5,
+    power: 1250, weight: 1338, speed: 396, grip: 1.44, edge: 1.057, tint: 5,
     turboPower: 1.65, turboCap: 130, turboDrain: 24, turboRecharge: 1.28, turboTopBonus: 62,
     defaultDesign: [0, 2, 3], pitchScale: 1.24,
     tagline: 'Fighter-canopy hyper-EV imported from RAESR Tachyon Tartarus 3D mesh with quad-motor torque vectoring & ground-effect aero.'
+  },
+  {
+    name: 'Skymaster Remastered', brand: 'Berchtold', year: '2026', type: 'Hover-Turbine · Magnetic Lift',
+    drivetrain: 'AWD', modelId: 1, customMesh: true, hoverHeight: 0.28,
+    meshPath: './models/cars/9', blendPath: 'art/cars/skymaster-remastered.glb',
+    pi: 988, cls: 'X', aeroKit: 'none',
+    exhaustOffsets: [[-0.42, 0.34, 2.38], [0.42, 0.34, 2.38]],
+    power: 940, weight: 1240, speed: 356, grip: 1.46, edge: 1.15, tint: 6,
+    turboPower: 1.58, turboCap: 120, turboDrain: 22, turboRecharge: 1.35, turboTopBonus: 54,
+    defaultDesign: [0, 1, 2], pitchScale: 1.16,
+    tagline: 'Low-hovering magnetic-lift coupe that floats just above the tarmac with razor-sharp cornering.'
+  },
+  {
+    name: 'Devel Sixteen', brand: 'Devel', year: '2014', type: '12.3L Quad-Turbo V16',
+    drivetrain: 'RWD', modelId: 1, customMesh: true,
+    meshPath: './models/cars/10', blendPath: 'art/cars/devel-sixteen-prototype.glb',
+    pi: 995, cls: 'X', aeroKit: 'none',
+    exhaustOffsets: [[-0.36, 0.42, 2.46], [0.36, 0.42, 2.46]],
+    power: 1650, weight: 1580, speed: 440, grip: 1.04, edge: 1.15, tint: 2,
+    turboPower: 1.68, turboCap: 130, turboDrain: 25, turboRecharge: 1.15, turboTopBonus: 70,
+    defaultDesign: [0, 0, 1], pitchScale: 0.92,
+    tagline: 'Extreme quad-turbo V16 prototype built for blistering straight-line velocity.'
   }
 ]
 
@@ -149,7 +170,15 @@ export const extendedSetup = [
   // 8: RAESR Tachyon Tartarus (matches raesr_tachyon_tartarus.glb)
   { wb: 2.928, radius: 0.360, front: 0.445, height: 0.375, inertia: 1.54, drive: 0.42,
     nose: 2.55, tail: 2.41, redline: 9800, gears: [98, 154, 212, 268, 326, 378, 430],
-    corner: 14.8, aero: 0.00032, delivery: 0.036, spring: 1.32, brakes: 0.642, lock: 0.48, boost: 1.18, shiftTime: 0.055 }
+    corner: 16.0, aero: 0.00034, delivery: 0.034, spring: 1.34, brakes: 0.652, lock: 0.53, boost: 1.18, shiftTime: 0.055 },
+  // 9: Skymaster Remastered (hoverboard float + great handling + good speed)
+  { wb: 2.96, radius: 0.340, front: 0.45, height: 0.36, inertia: 1.38, drive: 0.45,
+    nose: 2.54, tail: 2.52, redline: 9400, gears: [92, 142, 194, 246, 298, 346, 392],
+    corner: 16.2, aero: 0.00031, delivery: 0.035, spring: 1.28, brakes: 0.655, lock: 0.56, boost: 1.16, shiftTime: 0.055 },
+  // 10: 2014 Devel Sixteen Prototype (extreme speed + mid handling)
+  { wb: 3.04, radius: 0.368, front: 0.43, height: 0.41, inertia: 1.72, drive: 0,
+    nose: 2.61, tail: 2.50, redline: 9000, gears: [108, 172, 238, 304, 368, 424, 480],
+    corner: 10.8, aero: 0.00022, delivery: 0.058, spring: 1.12, brakes: 0.608, lock: 0.44, boost: 1.22, shiftTime: 0.072 }
 ]
 
 export const modelIdOf = id => {
