@@ -1,0 +1,20 @@
+{
+  "name": "veloce-android",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "description": "VELOCE v5.0 Android APK edition (Capacitor) with offline 3D engine and full Forza Suite.",
+  "scripts": {
+    "prepare:app": "node scripts/prepare-app.mjs",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "test": "node --test android.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0"
+  }
+}

@@ -1,0 +1,52 @@
+name: Build VELOCE Linux Desktop App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-linux.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build web bundle (dist/)
+        run: |
+          npm ci
+          npm run build
+      - name: Prepare Electron desktop bundle
+        working-directory: desktop
+        run: |
+          npm install
+          npm run prepare:app
+          npm test
+      - name: Build Linux AppImage & DEB installers
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            npx electron-builder --linux --x64 --publish always
+          else
+            npx electron-builder --linux --x64 --publish never
+          fi
+      - name: Upload Linux installers as build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VELOCE-Linux-Installers
+          path: |
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+            desktop/release/latest-linux.yml
+          if-no-files-found: error
