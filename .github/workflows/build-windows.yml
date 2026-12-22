@@ -46,7 +46,12 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             PUB="always"
           fi
-          npx electron-builder --win --x64 --publish "$PUB"
+          npx electron-builder --win --x64 --publish "$PUB" 2>&1 | tee eb.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::$(tail -n 25 eb.log | tr '\n' ' ' | cut -c1-1200)"
+            exit "$rc"
+          fi
           ls -lh release
       - name: Upload Windows installers as build artifacts
         uses: actions/upload-artifact@v4
