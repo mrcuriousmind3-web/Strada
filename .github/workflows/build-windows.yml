@@ -23,12 +23,12 @@ jobs:
           node-version: '22'
       - name: Build web bundle (dist/)
         run: |
-          npm ci
+          npm install --no-audit --no-fund
           npm run build
       - name: Prepare Electron desktop bundle
         working-directory: desktop
         run: |
-          npm install
+          npm install --no-audit --no-fund
           npm run prepare:app
           npm test
       - name: Build Windows NSIS & Portable installers
@@ -41,6 +41,7 @@ jobs:
           } else {
             npx electron-builder --win --x64 --publish never
           }
+          dir release
       - name: Upload Windows installers as build artifacts
         uses: actions/upload-artifact@v4
         with:
