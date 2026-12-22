@@ -41,15 +41,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          set -o pipefail
+          set +e
           PUB="never"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             PUB="always"
           fi
-          npx electron-builder --win --x64 --publish "$PUB" 2>&1 | tee eb.log
-          rc=${PIPESTATUS[0]}
+          npx electron-builder --win --x64 --publish "$PUB" > eb.log 2>&1
+          rc=$?
+          cat eb.log
           if [ "$rc" -ne 0 ]; then
-            echo "::error::$(tail -n 25 eb.log | tr '\n' ' ' | cut -c1-1200)"
+            echo "::error::$(grep -iE 'error|failed|invalid|cannot|missing|⨯' eb.log | tail -n 10 | tr '\n' ' ' | cut -c1-1200)"
             exit "$rc"
           fi
           ls -lh release
