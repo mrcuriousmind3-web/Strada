@@ -15,16 +15,12 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install NSIS tools for cross-building Windows EXE
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq nsis
       - name: Build web bundle (dist/)
         run: |
           npm install --no-audit --no-fund
@@ -37,6 +33,7 @@ jobs:
           npm test
       - name: Build Windows NSIS & Portable installers
         working-directory: desktop
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
