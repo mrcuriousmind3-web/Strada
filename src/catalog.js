@@ -1,6 +1,7 @@
-// Extended Veloce 11-car catalog. Indices 0, 1, 2 use original Verona models
+// Extended Veloce 8-car catalog. Indices 0, 1, 2 use original Verona models
 // (art/Verona.blend -> public/models/{0,1,2}.car). Indices 3..7 are 5 brand-new
-// custom 3D cars built in Blender. Indices 8..10 are imported GLB hypercars.
+// custom 3D cars built in Blender (art/veloce_cars.py -> art/cars/*.blend +
+// art/VeloceFleet.blend -> public/models/cars/{3..7}{,-lite}.car).
 
 export const PI_CLASSES = {
   X:  { label: 'X',  color: '#34e6a3', bg: 'rgba(52,230,163,.16)' },
@@ -131,6 +132,17 @@ export const extendedLineup = [
     turboPower: 1.68, turboCap: 130, turboDrain: 25, turboRecharge: 1.15, turboTopBonus: 70,
     defaultDesign: [0, 0, 1], pitchScale: 0.92,
     tagline: 'Extreme quad-turbo V16 prototype built for blistering straight-line velocity.'
+  },
+  {
+    name: 'Monza Stradale', brand: 'Veloce', year: '2026', type: '4.0L Twin-Turbo V8',
+    drivetrain: 'RWD', modelId: 0, customMesh: true,
+    meshPath: './models/cars/11', blendPath: 'art/cars/monza-stradale.car',
+    pi: 865, cls: 'S1', aeroKit: 'none',
+    exhaustOffsets: [[-0.44, 0.30, 2.26], [-0.28, 0.30, 2.26], [0.28, 0.30, 2.26], [0.44, 0.30, 2.26]],
+    power: 560, weight: 1390, speed: 314, grip: 1.14, edge: 1.00, tint: 4,
+    turboPower: 1.46, turboCap: 105, turboDrain: 23, turboRecharge: 1.14, turboTopBonus: 42,
+    defaultDesign: [0, 1, 0], pitchScale: 0.99,
+    tagline: 'Clean sculpted twin-turbo V8 coupe with balanced pace and effortless everyday poise.'
   }
 ]
 
@@ -178,7 +190,11 @@ export const extendedSetup = [
   // 10: 2014 Devel Sixteen Prototype (extreme speed + mid handling)
   { wb: 3.04, radius: 0.368, front: 0.43, height: 0.41, inertia: 1.72, drive: 0,
     nose: 2.61, tail: 2.50, redline: 9000, gears: [108, 172, 238, 304, 368, 424, 480],
-    corner: 10.8, aero: 0.00022, delivery: 0.058, spring: 1.12, brakes: 0.608, lock: 0.44, boost: 1.22, shiftTime: 0.072 }
+    corner: 10.8, aero: 0.00022, delivery: 0.058, spring: 1.12, brakes: 0.608, lock: 0.44, boost: 1.22, shiftTime: 0.072 },
+  // 11: Monza Stradale (balanced mid/good S1 grand tourer coupe)
+  { wb: 2.68, radius: 0.348, front: 0.428, height: 0.442, inertia: 1.50, drive: 0,
+    nose: 2.24, tail: 2.28, redline: 8200, gears: [76, 118, 165, 212, 256, 296, 336],
+    corner: 12.2, aero: 0.000175, delivery: 0.078, spring: 1.09, brakes: 0.618, lock: 0.49, boost: 1.04, shiftTime: 0.098 }
 ]
 
 export const modelIdOf = id => {

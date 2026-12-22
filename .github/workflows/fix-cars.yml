@@ -1,0 +1,31 @@
+name: Fix Reversed Cars & Build Monza Stradale
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'art/.cars_fix/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Flip 9/10.car 180Y and build 11.car (Monza Stradale)
+        run: node art/.cars_fix/fix_and_build.mjs
+      - name: Commit updated binaries and remove staging script
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/cars/9.car public/models/cars/9-lite.car public/models/cars/10.car public/models/cars/10-lite.car public/models/cars/11.car public/models/cars/11-lite.car
+          git rm -rf art/.cars_fix
+          git commit -m "Flip Skymaster & Devel 16 180deg, add Monza Stradale (11.car & lite)"
+          git push origin main

@@ -14,16 +14,17 @@ import { effectPlan } from '../src/fidelity.js'
 import { resolutionPlan } from '../src/driving-resolution.js'
 import { outputExtent } from '../src/reconstruct.js'
 import { frameRates, FramePacer } from '../src/pacing.js'
+import { tyreMessage } from '../src/casing.js'
 
-test('Veloce garage has 11 distinct Forza-class cars including RAESR, Skymaster Remastered, and Devel Sixteen', () => {
-  assert.equal(extendedLineup.length, 11)
-  assert.equal(extendedSetup.length, 11)
+test('Veloce garage has 12 distinct Forza-class cars including RAESR, Skymaster Remastered, Devel Sixteen, and Monza Stradale', () => {
+  assert.equal(extendedLineup.length, 12)
+  assert.equal(extendedSetup.length, 12)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const meshes = new Set()
   extendedLineup.forEach((car, i) => {
     assert.ok(PI_CLASSES[car.cls], `Valid PI class for ${car.name}`)
     assert.ok([0, 1, 2].includes(modelIdOf(i)), `modelId in 0..2 for ${car.name}`)
-    assert.ok(car.blendPath && (car.blendPath.endsWith('.blend') || car.blendPath.endsWith('.glb')), `blendPath for ${car.name}`)
+    assert.ok(car.blendPath && (car.blendPath.endsWith('.blend') || car.blendPath.endsWith('.glb') || car.blendPath.endsWith('.car')), `blendPath for ${car.name}`)
     assert.ok(!meshes.has(car.meshPath), `unique meshPath for ${car.name}`)
     meshes.add(car.meshPath)
     assert.ok(extendedSetup[i].gears.length >= 5)
@@ -36,21 +37,33 @@ test('Veloce garage has 11 distinct Forza-class cars including RAESR, Skymaster 
   assert.equal(raesr.name, 'Tachyon Tartarus')
   assert.equal(raesr.cls, 'X')
   assert.equal(raesr.meshPath, './models/cars/8')
-  for (const variant of ['8.car', '8-lite.car', '9.car', '9-lite.car', '10.car', '10-lite.car']) {
+  for (const variant of ['8.car', '8-lite.car', '9.car', '9-lite.car', '10.car', '10-lite.car', '11.car', '11-lite.car']) {
     const filePath = path.join(root, 'public', 'models', 'cars', variant)
     const buf = fs.readFileSync(filePath)
     assert.equal(buf.toString('ascii', 0, 4), 'STR1', `${variant} has STR1 header`)
     assert.ok(buf.byteLength > 10000, `${variant} has binary geometry (${buf.byteLength} bytes)`)
   }
+  // Confirm Devel Sixteen (10.car) has front axle on -Z (facing forward, not reversed)
+  const d10Buf = fs.readFileSync(path.join(root, 'public', 'models', 'cars', '10.car'))
+  const d10Front = d10Buf.readFloatLE(20)
+  assert.ok(d10Front < 0, `Devel Sixteen front axle should be negative Z (got ${d10Front})`)
   assert.ok(raesr.grip >= 1.4, 'RAESR handling boosted')
   const skymaster = extendedLineup[9]
   assert.equal(skymaster.name, 'Skymaster Remastered')
   assert.ok(skymaster.hoverHeight > 0.15 && skymaster.hoverHeight < 0.5, 'Skymaster floats slightly')
   assert.ok(skymaster.grip >= 1.4, 'Skymaster has great handling')
+  // Confirm hovercar damage reports thruster pressure/failure instead of tyres
+  assert.equal(tyreMessage({ carId: 9, ride: { wheels: [{ pressure: 1 }, { pressure: 0.6 }, { pressure: 1 }, { pressure: 1 }] } }), 'Right thruster losing pressure')
+  assert.equal(tyreMessage({ carId: 9, ride: { wheels: [{ pressure: 0.5 }, { pressure: 1 }, { pressure: 1 }, { pressure: 1 }] } }), 'Left thruster losing pressure')
+  assert.equal(tyreMessage({ carId: 9, ride: { wheels: [{ burst: true }, { pressure: 1 }, { pressure: 1 }, { pressure: 1 }] } }), 'Front left thruster failed')
   const devel = extendedLineup[10]
   assert.equal(devel.name, 'Devel Sixteen')
   assert.ok(devel.speed >= 430, 'Devel Sixteen has extreme speed')
   assert.ok(devel.grip < 1.1, 'Devel Sixteen has mid handling')
+  const monza = extendedLineup[11]
+  assert.equal(monza.name, 'Monza Stradale')
+  assert.equal(monza.cls, 'S1')
+  assert.ok(monza.speed >= 305 && monza.speed <= 325, 'Monza Stradale sits in balanced mid/good tier')
 })
 
 test('Veloce maps include Midnight run and opt-in Test Site Proving Grounds', () => {

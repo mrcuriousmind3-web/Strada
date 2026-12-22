@@ -1,5 +1,5 @@
 import {clamp,smooth} from './route.js'
-import {modelIdOf} from './catalog.js'
+import {modelIdOf,carMeta} from './catalog.js'
 
 const {abs,min,max,sin,exp}=Math
 const wheelLabels=['Front left','Front right','Rear left','Rear right']
@@ -90,6 +90,13 @@ export function tyreMessage(s){
     const w=wheels[i]
     if(w?.burst){index=i;count++}
     else if(w?.pressure<.81&&(low<0||w.pressure<wheels[low].pressure))low=i
+  }
+  const hover=!!carMeta(s.carId)?.hoverHeight
+  if(hover){
+    const sideLabels=['Left','Right','Left','Right']
+    const thrusterLabels=['Front left thruster','Front right thruster','Rear left thruster','Rear right thruster']
+    if(count)return count===1?thrusterLabels[index]+' failed':count+' thrusters failed'
+    return low>=0?sideLabels[low]+' thruster losing pressure':''
   }
   if(count)return count===1?wheelLabels[index]+' tyre burst':count+' tyres burst'
   return low>=0?wheelLabels[low]+' losing pressure':''
