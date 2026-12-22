@@ -1,0 +1,59 @@
+{
+  "name": "veloce-desktop",
+  "version": "2.1.0",
+  "description": "VELOCE — Forza-inspired Windows desktop racing app with auto-updates, Career progression, Telemetry, and offline 3D engine.",
+  "main": "main.cjs",
+  "private": true,
+  "author": "VELOCE Racing",
+  "license": "MIT",
+  "scripts": {
+    "prepare:app": "node scripts/prepare-app.mjs",
+    "start": "npm run prepare:app && electron .",
+    "dist:win": "npm run prepare:app && electron-builder --win --x64",
+    "test": "node --test desktop.test.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^36.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.veloce.racing",
+    "productName": "VELOCE",
+    "copyright": "Copyright © 2026 VELOCE Racing",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "artifactName": "VELOCE-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VELOCE"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mrcuriousmind3-web",
+        "repo": "Strada"
+      }
+    ]
+  }
+}
