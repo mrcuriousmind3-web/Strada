@@ -1,0 +1,52 @@
+name: Build VELOCE Native C++ Engine (No Electron)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - '.github/workflows/build-native.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  native-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & compile native C++ Windows EXE (MSVC + Raylib OpenGL)
+        shell: pwsh
+        run: |
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build --config Release --parallel
+          Compress-Archive -Path "native/build/Release/*" -DestinationPath "VELOCE-Windows-Native-x64.zip" -Force
+          Get-Item "VELOCE-Windows-Native-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VELOCE-Windows-Native-EXE
+          path: VELOCE-Windows-Native-x64.zip
+          if-no-files-found: error
+
+  native-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native OpenGL / X11 build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake build-essential libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev
+      - name: Configure & compile native C++ Linux binary (GCC + Raylib OpenGL)
+        run: |
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build --config Release --parallel
+          tar -czf VELOCE-Linux-Native-x64.tar.gz -C native/build VELOCE models
+          ls -lh VELOCE-Linux-Native-x64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VELOCE-Linux-Native-Binary
+          path: VELOCE-Linux-Native-x64.tar.gz
+          if-no-files-found: error
