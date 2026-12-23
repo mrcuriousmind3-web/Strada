@@ -1,0 +1,16 @@
+{
+  "name": "veloce-tauri",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "description": "VELOCE v5.0.0 Tauri v2 Edition — lightweight WebView2/WebKitGTK wrapper bundling the full Three.js WebGL game and Forza v5.0.0 suite without Chromium.",
+  "scripts": {
+    "icon": "node scripts/make-icon.mjs",
+    "prepare:app": "node scripts/prepare-app.mjs",
+    "dev": "npm run prepare:app && tauri dev",
+    "build": "npm run prepare:app && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.4.0"
+  }
+}
