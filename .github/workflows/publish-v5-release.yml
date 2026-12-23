@@ -1,0 +1,85 @@
+name: Publish VELOCE v5.0.0 Release Assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v5-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Electron artifacts (run 51089624710)
+        uses: actions/download-artifact@v4
+        with:
+          name: VELOCE-Windows-Installers
+          path: release-assets/windows
+          run-id: 51089624710
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Linux Electron artifacts (run 51088762292)
+        uses: actions/download-artifact@v4
+        with:
+          name: VELOCE-Linux-Installers
+          path: release-assets/linux
+          run-id: 51088762292
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Android APK artifact (run 51088762138)
+        uses: actions/download-artifact@v4
+        with:
+          name: VELOCE-Android-APK
+          path: release-assets/android
+          run-id: 51088762138
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: List downloaded release assets
+        run: |
+          set -euo pipefail
+          ls -lhR release-assets
+
+      - name: Create or update GitHub Release v5.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          ## VELOCE v5.0.0 (Electron Desktop & Android Edition)
+
+          Offline-bundled Three.js WebGL builds containing all 12 cars (`.car` models), shaders, lighting, and the full v5.0.0 Forza-inspired desktop suite (`forza-features`, Web Audio engine, Career, Tuning, Liveries, Reflection Physics, Rewind, Photo Mode, Telemetry Graphs, Leaderboards, and auto-updates).
+
+          ### Downloads
+          - **Windows (x64):** NSIS Installer (`.exe`) and Portable `.exe`
+          - **Linux (x64):** `.AppImage` and `.deb`
+          - **Android:** `VELOCE-5.0.0.apk`
+
+          ### Source Builds
+          - Windows Electron build: workflow run `51089624710` (`2fff14c`)
+          - Linux Electron build: workflow run `51088762292` (`2c5863c`)
+          - Android APK build: workflow run `51088762138` (`2c5863c`)
+
+          Web trial: https://veloce-khaki.vercel.app
+          EOF
+
+          mapfile -d '' FILES < <(find release-assets -type f -print0 | sort -z)
+          echo "Uploading ${#FILES[@]} assets:"
+          printf '  - %s\n' "${FILES[@]}"
+
+          if gh release view v5.0.0 --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload v5.0.0 "${FILES[@]}" --repo "$REPO" --clobber
+            gh release edit v5.0.0 --repo "$REPO" --title "VELOCE v5.0.0" --notes-file release-notes.md --latest
+          else
+            gh release create v5.0.0 "${FILES[@]}" \
+              --repo "$REPO" \
+              --target 2fff14c7a4642238143ab5c719698a0324df59a1 \
+              --title "VELOCE v5.0.0" \
+              --notes-file release-notes.md \
+              --latest
+          fi
