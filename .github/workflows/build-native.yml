@@ -19,12 +19,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure & compile native C++ Windows EXE (MSVC + Raylib OpenGL)
-        shell: pwsh
+        shell: bash
         run: |
-          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
-          cmake --build native/build --config Release --parallel
-          Compress-Archive -Path "native/build/Release/*" -DestinationPath "VELOCE-Windows-Native-x64.zip" -Force
-          Get-Item "VELOCE-Windows-Native-x64.zip"
+          set +e
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release > build.log 2>&1
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            cmake --build native/build --config Release --parallel >> build.log 2>&1
+            rc=$?
+          fi
+          cat build.log
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::$(grep -iE 'error|fatal|undefined|cannot' build.log | tail -n 10 | tr '\n' ' ' | cut -c1-1200)"
+            exit "$rc"
+          fi
+          pwsh -Command "Compress-Archive -Path 'native/build/Release/*' -DestinationPath 'VELOCE-Windows-Native-x64.zip' -Force"
+          ls -lh VELOCE-Windows-Native-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: VELOCE-Windows-Native-EXE
@@ -41,8 +51,18 @@ jobs:
           sudo apt-get install -y -qq cmake build-essential libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev
       - name: Configure & compile native C++ Linux binary (GCC + Raylib OpenGL)
         run: |
-          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
-          cmake --build native/build --config Release --parallel
+          set +e
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release > build.log 2>&1
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            cmake --build native/build --config Release --parallel >> build.log 2>&1
+            rc=$?
+          fi
+          cat build.log
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::$(grep -iE 'error|fatal|undefined|cannot' build.log | tail -n 10 | tr '\n' ' ' | cut -c1-1200)"
+            exit "$rc"
+          fi
           tar -czf VELOCE-Linux-Native-x64.tar.gz -C native/build VELOCE models
           ls -lh VELOCE-Linux-Native-x64.tar.gz
       - uses: actions/upload-artifact@v4
