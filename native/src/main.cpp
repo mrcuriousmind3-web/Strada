@@ -22,7 +22,7 @@ struct AudioSynthState {
 
 static AudioSynthState gAudio;
 
-static void AudioCallback(void* buffer, unsigned int frames) {
+static void VeloceAudioSynth(void* buffer, unsigned int frames) {
     short* out = static_cast<short*>(buffer);
     const float sr = 44100.0f;
     const float invSr = 1.0f / sr;
@@ -70,7 +70,7 @@ int main() {
     InitAudioDevice();
     SetAudioStreamBufferSizeDefault(1024);
     AudioStream stream = LoadAudioStream(44100, 16, 1);
-    SetAudioStreamCallback(stream, AudioCallback);
+    SetAudioStreamCallback(stream, VeloceAudioSynth);
     PlayAudioStream(stream);
 
     int carId = 0;
