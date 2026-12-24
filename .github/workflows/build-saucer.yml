@@ -1,0 +1,81 @@
+name: Build VELOCE Saucer v8 Prototype
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'saucer-app/**'
+      - '.github/workflows/build-saucer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  saucer-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build web bundle (dist/)
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Prepare Saucer app assets
+        shell: bash
+        working-directory: saucer-app
+        run: node scripts/prepare-app.mjs
+
+      - name: Configure Saucer v8.0.5 (CMake + MSVC)
+        shell: bash
+        working-directory: saucer-app
+        run: |
+          set -o pipefail
+          cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release 2>&1 | tee cmake-config.log
+
+      - name: Compile VELOCE-Saucer.exe
+        shell: bash
+        working-directory: saucer-app
+        run: |
+          set -o pipefail
+          cmake --build build --config Release --parallel 2>&1 | tee cmake-build.log
+
+      - name: Emit compiler errors on failure
+        if: failure()
+        shell: bash
+        working-directory: saucer-app
+        run: |
+          for f in cmake-config.log cmake-build.log; do
+            if [ -f "$f" ]; then
+              grep -E "error [A-Z]+[0-9]+:|CMake Error|FAILED|fatal error" "$f" | head -n 40 | while IFS= read -r line; do
+                echo "::error::$line"
+              done
+            fi
+          done
+
+      - name: Report EXE vs total package size
+        shell: bash
+        working-directory: saucer-app
+        run: |
+          set -euo pipefail
+          OUT="build/Release"
+          echo "=== EXECUTABLE & DLL SIZES ==="
+          ls -lh "$OUT"/*.exe "$OUT"/*.dll 2>/dev/null || ls -lh "$OUT"
+          echo "=== APP FOLDER TOTAL ==="
+          du -sh "$OUT/app"
+
+      - name: Upload Saucer Windows test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: VELOCE-Windows-Saucer-Test
+          path: |
+            saucer-app/build/Release/VELOCE-Saucer.exe
+            saucer-app/build/Release/*.dll
+            saucer-app/build/Release/app/**
+          if-no-files-found: error
