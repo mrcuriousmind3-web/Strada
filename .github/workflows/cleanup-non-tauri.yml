@@ -1,0 +1,103 @@
+name: Cleanup Non-Tauri Wrappers and Releases
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cleanup-non-tauri.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Delete non-Tauri GitHub Actions artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "=== ARTIFACTS BEFORE ==="
+          gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '.artifacts[] | "\(.id)\t\(.name)\t\(.workflow_run.id)"'
+
+          # Keep ONLY Tauri v2 (Windows + Linux, run 51307043450) and latest Android APK (run 51088762138)
+          IDS=$(gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '
+            .artifacts[]
+            | select(
+                ((.name == "VELOCE-Windows-Tauri-EXE" or .name == "VELOCE-Linux-Tauri-Installers") and .workflow_run.id == 51307043450)
+                or (.name == "VELOCE-Android-APK" and .workflow_run.id == 51088762138)
+                | not
+              )
+            | .id
+          ')
+          for id in $IDS; do
+            echo "Deleting artifact $id"
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id"
+          done
+
+          echo "=== ARTIFACTS AFTER ==="
+          gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '.artifacts[] | "\(.id)\t\(.name)\t\(.workflow_run.id)"'
+
+      - name: Remove Electron assets from v5.0.0 release and mark v5.0.0-tauri as Latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for asset in \
+            VELOCE-5.0.0-x64-Setup.exe \
+            VELOCE-5.0.0-x64-Portable.exe \
+            VELOCE-5.0.0-x86_64.AppImage \
+            VELOCE-5.0.0-amd64.deb \
+            latest.yml \
+            latest-linux.yml; do
+            echo "Deleting release asset $asset from v5.0.0 (if present)"
+            gh release delete-asset v5.0.0 "$asset" --repo "$REPO" --yes || true
+          done
+
+          cat > android-notes.md <<'EOF'
+          ## VELOCE v5.0.0 (Android APK)
+
+          Desktop Electron builds have been removed. Use **`v5.0.0-tauri`** for Windows and Linux desktop downloads.
+
+          ### Downloads
+          - **Android:** `VELOCE-5.0.0.apk`
+
+          Web trial: https://veloce-khaki.vercel.app
+          EOF
+          gh release edit v5.0.0 --repo "$REPO" --title "VELOCE v5.0.0 (Android APK)" --notes-file android-notes.md --latest=false
+          gh release edit v5.0.0-tauri --repo "$REPO" --latest
+
+          echo "=== RELEASES AFTER ==="
+          gh release list --repo "$REPO"
+          echo "=== v5.0.0 ASSETS ==="
+          gh release view v5.0.0 --repo "$REPO" --json assets --jq '.assets[].name'
+          echo "=== v5.0.0-tauri ASSETS ==="
+          gh release view v5.0.0-tauri --repo "$REPO" --json assets --jq '.assets[].name'
+
+      - name: Delete non-Tauri wrapper folders (desktop, native, saucer-app) in one commit
+        run: |
+          set -euo pipefail
+          CHANGED=0
+          for d in desktop native saucer-app; do
+            if [ -d "$d" ]; then
+              git rm -rf "$d"
+              CHANGED=1
+            fi
+          done
+          if [ "$CHANGED" -eq 1 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Remove Electron (desktop/), Raylib (native/), and Saucer (saucer-app/) [skip ci]"
+            git push origin HEAD:main
+          else
+            echo "Folders already removed."
+          fi
