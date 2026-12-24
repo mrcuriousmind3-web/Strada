@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const TAURI_DIR = path.resolve(HERE, '..')
 const ROOT_DIST = path.resolve(TAURI_DIR, '..', 'dist')
-const DESKTOP_DIR = path.resolve(TAURI_DIR, '..', 'desktop')
+const FORZA_DIR = path.join(TAURI_DIR, 'forza-suite')
 const APP_DIR = path.join(TAURI_DIR, 'app')
 
 if (!fs.existsSync(ROOT_DIST)) {
@@ -23,7 +23,7 @@ for (const asset of [
   'physics-fx.js',
   'horizon-suite.js'
 ]) {
-  fs.copyFileSync(path.join(DESKTOP_DIR, asset), path.join(APP_DIR, asset))
+  fs.copyFileSync(path.join(FORZA_DIR, asset), path.join(APP_DIR, asset))
 }
 
 fs.copyFileSync(path.join(TAURI_DIR, 'tauri-bridge.js'), path.join(APP_DIR, 'tauri-bridge.js'))

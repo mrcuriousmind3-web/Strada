@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'android-app/**'
-      - 'desktop/**'
+      - 'tauri-app/forza-suite/**'
       - '.github/workflows/build-android.yml'
     tags:
       - 'v*'

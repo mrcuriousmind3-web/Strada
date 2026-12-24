@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ANDROID_DIR = path.resolve(HERE, '..')
 const ROOT_DIST = path.resolve(ANDROID_DIR, '..', 'dist')
-const DESKTOP_DIR = path.resolve(ANDROID_DIR, '..', 'desktop')
+const FORZA_DIR = path.resolve(ANDROID_DIR, '..', 'tauri-app', 'forza-suite')
 const WWW_DIR = path.join(ANDROID_DIR, 'www')
 
 if (!fs.existsSync(ROOT_DIST)) {
@@ -23,7 +23,7 @@ for (const asset of [
   'physics-fx.js',
   'horizon-suite.js'
 ]) {
-  fs.copyFileSync(path.join(DESKTOP_DIR, asset), path.join(WWW_DIR, asset))
+  fs.copyFileSync(path.join(FORZA_DIR, asset), path.join(WWW_DIR, asset))
 }
 
 const indexPath = path.join(WWW_DIR, 'index.html')
