@@ -128,7 +128,7 @@ jobs:
           set -euo pipefail
           ls -lhR tauri-release-assets
 
-      - name: Create or update GitHub Release v5.0.0-tauri
+      - name: Create or update GitHub Release v5.1.0-tauri
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -137,32 +137,39 @@ jobs:
           mkdir -p staged
           for f in tauri-release-assets/VELOCE-Windows-Tauri-EXE/*; do
             base="$(basename "$f")"
-            cp "$f" "staged/VELOCE-5.0.0-Tauri-${base#VELOCE_5.0.0_}"
+            cp "$f" "staged/VELOCE-5.1.0-Tauri-${base#VELOCE_5.1.0_}"
           done
           for f in tauri-release-assets/VELOCE-Linux-Tauri-Installers/*; do
             base="$(basename "$f")"
-            cp "$f" "staged/VELOCE-5.0.0-Tauri-${base#VELOCE_5.0.0_}"
+            cp "$f" "staged/VELOCE-5.1.0-Tauri-${base#VELOCE_5.1.0_}"
           done
           ls -lh staged/
 
           cat > release-notes.md <<'EOF'
-          ## VELOCE v5.0.0 — Tauri v2 Edition (No Bundled Chromium)
+          ## VELOCE v5.1.0 — Tauri v2 Performance & Frame-Pacing Update
 
-          Uses your OS's built-in WebView2 (Windows) / WebKitGTK (Linux) instead of bundling Chromium — **same Three.js WebGL graphics, shaders, all 12 cars, and full v5.0.0 Forza suite** in a much smaller download.
+          Major Tauri v2 wrapper advancements focused on fixing choppy frame pacing, startup flicker, and laptop GPU/compositor overhead — without touching the web trial.
 
-          ### Notes
-          - All game assets (`dist/` + `.car` models + textures + audio) remain bundled offline inside the app.
-          - Electron v5.0.0 remains available on release `v5.0.0` (with its own `latest.yml` auto-updater metadata untouched).
-          - Web trial: https://veloce-khaki.vercel.app
+          ### What's New in v5.1.0
+          - **Windows 1 ms Timer Resolution & Priority Boost:** Activates `timeBeginPeriod(1)` and `ABOVE_NORMAL_PRIORITY_CLASS` inside the native Rust shell for smoother 60/120 FPS delivery.
+          - **Upgraded WebView2 GPU Flags:** Adds `--use-angle=d3d11`, `--enable-zero-copy`, `--enable-accelerated-2d-canvas`, `--disable-background-timer-throttling`, `--disable-backgrounding-occluded-windows`, and `CalculateNativeWinOcclusion`.
+          - **Removed Full-Screen Compositor Bottlenecks:** Eliminated default `canvas.style.filter`, `mix-blend-mode: screen`, and per-frame `backdrop-filter: blur(...)` passes over the WebGL canvas.
+          - **Early `<head>` DPI Governor & Performance Modes (`F9` / `F2`):** Switch live between **Ultra Smooth** (DPR ≤ 1.0), **Balanced** (default, DPR ≤ 1.25), and **Cinematic** (native DPR + blur/FX).
+          - **Zero-Hitch Rust Backend (`opt-level = 3`):** In-memory cached profile store with dirty-only atomic disk saves (`.tmp` → rename), flicker-free `on_page_load` window reveal, and new window commands (`toggle_maximize`, `set_always_on_top`, `get_system_info`, `reset_profile`, `flush_profile`).
+          - **Live Frame-Time & 1% Low FPS Telemetry:** Cached DOM refs, throttled 20 Hz wrapper loop, and compact live FPS readout on the HUD pill (`F10` hides it).
+
+          Web trial (unchanged): https://veloce-khaki.vercel.app
+          Android APK: release `v5.0.0`
           EOF
 
           mapfile -d '' FILES < <(find staged -type f -print0 | sort -z)
-          if gh release view v5.0.0-tauri --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload v5.0.0-tauri "${FILES[@]}" --repo "$REPO" --clobber
-            gh release edit v5.0.0-tauri --repo "$REPO" --title "VELOCE v5.0.0 (Tauri v2)" --notes-file release-notes.md
+          if gh release view v5.1.0-tauri --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload v5.1.0-tauri "${FILES[@]}" --repo "$REPO" --clobber
+            gh release edit v5.1.0-tauri --repo "$REPO" --title "VELOCE v5.1.0 (Tauri v2)" --notes-file release-notes.md --latest
           else
-            gh release create v5.0.0-tauri "${FILES[@]}" \
+            gh release create v5.1.0-tauri "${FILES[@]}" \
               --repo "$REPO" \
-              --title "VELOCE v5.0.0 (Tauri v2)" \
-              --notes-file release-notes.md
+              --title "VELOCE v5.1.0 (Tauri v2)" \
+              --notes-file release-notes.md \
+              --latest
           fi

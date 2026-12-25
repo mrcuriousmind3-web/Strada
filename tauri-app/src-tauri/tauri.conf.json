@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "VELOCE",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "identifier": "com.veloce.racing",
   "build": {
     "frontendDist": "../app"
@@ -14,15 +14,17 @@
     "windows": [
       {
         "label": "main",
-        "title": "VELOCE v5.0.0",
+        "title": "VELOCE v5.1.0",
         "width": 1280,
         "height": 760,
         "minWidth": 960,
         "minHeight": 540,
+        "center": true,
+        "visible": false,
         "backgroundColor": "#0b0f18",
         "resizable": true,
         "fullscreen": false,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --ignore-gpu-blocklist --enable-webgl --enable-gpu-rasterization --disable-renderer-backgrounding"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --use-angle=d3d11 --ignore-gpu-blocklist --enable-webgl --enable-gpu-rasterization --enable-zero-copy --enable-accelerated-2d-canvas --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding"
       }
     ]
   },

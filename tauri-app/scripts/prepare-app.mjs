@@ -30,16 +30,33 @@ fs.copyFileSync(path.join(TAURI_DIR, 'tauri-bridge.js'), path.join(APP_DIR, 'tau
 
 const indexPath = path.join(APP_DIR, 'index.html')
 let html = fs.readFileSync(indexPath, 'utf8')
+
+// Inject tauri-bridge.js in <head> BEFORE the Three.js module bundle so DPI governor & IPC bridge are active immediately
+if (!html.includes('tauri-bridge.js')) {
+  const modMatch = html.match(/<script\s+type="module"[^>]*>/i)
+  if (modMatch && modMatch.index != null) {
+    html = html.slice(0, modMatch.index) +
+      '<script src="./tauri-bridge.js"></script>\n  ' +
+      html.slice(modMatch.index)
+  } else {
+    html = html.replace('</head>', '  <script src="./tauri-bridge.js"></script>\n</head>')
+  }
+}
+
 if (!html.includes('forza-features.css')) {
   html = html.replace('</head>', '  <link rel="stylesheet" href="./forza-features.css">\n</head>')
-}
-if (!html.includes('tauri-bridge.js')) {
-  html = html.replace('</body>', '  <script src="./tauri-bridge.js"></script>\n</body>')
 }
 if (!html.includes('forza-features.js')) {
   html = html.replace('</body>', '  <script type="module" src="./forza-features.js"></script>\n</body>')
 }
 fs.writeFileSync(indexPath, html, 'utf8')
+
+// Guard: verify bridge executes strictly before app module script
+const bridgeIdx = html.indexOf('tauri-bridge.js')
+const moduleIdx = html.search(/<script\s+type="module"[^>]*src="\.\/assets\//i)
+if (bridgeIdx === -1 || (moduleIdx !== -1 && bridgeIdx > moduleIdx)) {
+  throw new Error('tauri-bridge.js must be injected in <head> before the module bundle.')
+}
 
 for (const required of [
   'index.html',
@@ -57,4 +74,4 @@ for (const required of [
   }
 }
 
-console.log(`Prepared VELOCE v5.0.0 Tauri v2 app bundle at ${APP_DIR}.`)
+console.log(`Prepared VELOCE v5.1.0 Tauri v2 app bundle at ${APP_DIR}.`)
