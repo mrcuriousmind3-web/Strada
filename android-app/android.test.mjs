@@ -20,13 +20,11 @@ test('Android Capacitor config and package.json match VELOCE v5.0', () => {
   assert.equal(cap.server.androidScheme, 'https')
 })
 
-test('Linux build targets AppImage and DEB in desktop/package.json', () => {
-  const dPkg = JSON.parse(fs.readFileSync(path.resolve(HERE, '..', 'desktop', 'package.json'), 'utf8'))
-  assert.equal(dPkg.version, '5.0.0')
-  const linuxTargets = dPkg.build.linux.target.map(t => t.target)
-  assert.ok(linuxTargets.includes('AppImage'), 'Linux builds AppImage')
-  assert.ok(linuxTargets.includes('deb'), 'Linux builds DEB')
-  assert.equal(dPkg.build.linux.category, 'Game')
+test('Shared Forza suite exists inside tauri-app/forza-suite', () => {
+  const suiteDir = path.resolve(HERE, '..', 'tauri-app', 'forza-suite')
+  for (const name of ['forza-features.js', 'forza-features.css', 'audio-engine.js', 'cars-pack.js', 'physics-fx.js', 'horizon-suite.js']) {
+    assert.ok(fs.existsSync(path.join(suiteDir, name)), `Missing shared Forza module: ${name}`)
+  }
 })
 
 test('Android prepare-app script exists and root index.html stays untouched', () => {
